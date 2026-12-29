@@ -1,0 +1,15 @@
+#!/system/bin/sh
+# TIRAMISU_KSUD_GUARD_V2
+REAL=/data/local/tmp/.tiramisu/ksud.real
+case "$1" in
+  reboot)
+    echo "[crimson] $1 suppressed; CRIMSON never hard-reboots the headset"
+    exit 0
+    ;;
+  soft-reboot|late-load)
+    PATH="/system/bin:/system/xbin:/vendor/bin"
+    export PATH
+    exec "$REAL" "$@"
+    ;;
+esac
+exec "$REAL" "$@"
