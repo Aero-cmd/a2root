@@ -41,29 +41,6 @@ from the RioRoot flow and has a custom Aurora UI with four tabs:
   raw root command runner.
 - **LOGS** - color-coded session console with copy and clear.
 
-### Download to ~/Downloads
-
-On the PC, download the APK into your Downloads folder:
-
-```sh
-mkdir -p ~/Downloads
-curl -L -o ~/Downloads/A2ROOT.apk https://github.com/Aero-cmd/a2root/raw/main/downloads/A2ROOT.apk
-```
-
-If you already have this repo, copy the file instead:
-
-```sh
-mkdir -p ~/Downloads
-cp downloads/A2ROOT.apk ~/Downloads/A2ROOT.apk
-```
-
-Check the file before install:
-
-```sh
-sha256sum ~/Downloads/A2ROOT.apk
-```
-
-Check the values: `A2ROOT.apk` is 80402939 bytes, SHA-256 `13c0bd96615b33ce3f348288630fc12bba3459eb95f9125903cb48de147abcc9`.
 
 ### Install on the headset
 
@@ -76,24 +53,6 @@ In the app, open **ROOT**, pair Wireless debugging with the 6-digit code and
 pairing port, then connect with the port shown under **IP address & Port**.
 Tap **ACQUIRE TEMPORARY ROOT**. After root is live, open **GAMES** and tap
 **LAUNCH GILLA WITH SHIELD** (or launch another game).
-
-### What is different from RioRoot
-
-- SELinux returns to **Enforcing** after setup when the KernelSU policy allows
-  it. If Enforcing breaks `su`, the engine reverts to Permissive.
-- The global `/system/bin/app_process64` mount shim from RioRoot is not used.
-- `mochi_q2`, `/data/local/tmp/su`, and the Mochi log are deleted after KernelSU
-  and direct `su` are verified.
-- **Game Shield** injects `rootbypass.js` into Meta App Safety (`com.oculus.appsafety`)
-  before launch. It hides `su`, busybox, modern KernelSU / SukiSU / Tiramisu
-  paths, root packages, boot properties, and `/proc/mounts` from App Safety.
-  It patches `rootbypass.js` to hide `com.sukisu.nova`, `com.a2studio.aurora`,
-  and the bundled root paths. It does not modify any game file, and it does not
-  include the Kestral Gilla mod menu or cheat payload.
-- Game launches use the Quest library broadcast path (with fallbacks) so VR
-  sessions start correctly.
-- If root is not active, **LAUNCH** starts the game without the shield instead
-  of failing.
 
 ### Build
 
@@ -140,7 +99,6 @@ To see the full list, check `assets/fugu/targets.json` inside the APK.
 
 - Root only lasts until the next reboot.
 - Run the exploit once per boot. A second run in the same boot can restart VR.
-- Check your build with `./a2root.sh --check` before you try.
 - This is a third-party community tool, not a Meta product.
 - Keep a backup plan: a bad run can crash or restart the headset.
 
@@ -154,8 +112,4 @@ removes the app, root, and all data.
 Tiramisu is made by Byte and Axiom.
 Release: <https://github.com/justbytee/tiramisu/releases/tag/q2>
 Source mirror: <https://github.com/ggman9191/tiramisu>
-
-a2root downloads the unmodified official APK:
-- File: `tiramisu.apk` (saved as `dist/tiramisu-v0.1.4.apk`)
-- Size: 132,314,092 bytes
-- SHA-256: `f4e03f80c19e58197d804127cb3053ff2be068a10fcc52c13a25059f26bf0ddc`
+I used their code in slight bits aswell as some foundation, these are non ratted, they are open source, do not download random roots from random people.
