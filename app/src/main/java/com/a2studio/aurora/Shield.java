@@ -31,7 +31,7 @@ public final class Shield {
     public static final String BASE = "/data/local/tmp/.a2root";
     public static final String STAGE_DIR = BASE + "/shield";
     public static final String SCRIPT = STAGE_DIR + "/gameshield.sh";
-    private static final String VERSION = "a2shield-1";
+    private static final String VERSION = "a2shield-2";
 
     private Shield() {
     }
@@ -113,7 +113,8 @@ public final class Shield {
         }
         stage(ctx, cb);
         if (cb != null) cb.onProgress("arming watcher…");
-        String cmd = "rm -f " + BASE + "/shield.on " + BASE + "/shield.status 2>/dev/null; "
+        String cmd = "sh " + SCRIPT + " stop >/dev/null 2>&1; "
+                + "rm -f " + BASE + "/shield.on " + BASE + "/shield.status 2>/dev/null; "
                 + "cd " + BASE + " && (setsid nohup sh " + SCRIPT + " watch </dev/null >/dev/null 2>&1 &); "
                 + "sleep 1; cat " + BASE + "/shield.status 2>/dev/null; cat " + BASE + "/shield.log 2>/dev/null | tail -n 2; true";
         RootExec.Result res = RootExec.run(ctx, cmd, 25);
@@ -158,7 +159,8 @@ public final class Shield {
     /** Arm the watcher and wait until rootbypass.js reports active in App Safety. */
     public static Status ensureArmed(Context ctx, Progress cb) throws IOException {
         Status st = status(ctx);
-        if (!st.active()) {
+        // Old watchers reported active without the hooks=1 proof marker.
+        if (!st.active() || !st.raw.contains("hooks=1")) {
             arm(ctx, cb);
             long deadline = System.currentTimeMillis() + 30000L;
             while (System.currentTimeMillis() < deadline) {
