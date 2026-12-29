@@ -75,21 +75,22 @@ inject_once() {
   rm -f "$OUT" 2>/dev/null
   "$INJ" -p "$_p" -s "$JS" -R qjs -e > "$OUT" 2>&1
   _rc=$?
-  if [ $_rc -eq 0 ]; then
+  _hooks=0
+  if [ $_rc -eq 0 ] && grep -q 'all hooks active' "$OUT" 2>/dev/null; then
+    _hooks=1
+  fi
+  if [ $_hooks -eq 1 ]; then
     LAST_PID="$_p"
-    echo "active $_p $(date +%s)" > "$STATUS"
-    log "shield active in App Safety pid=$_p rc=0"
+    echo "active $_p $(date +%s) hooks=1" > "$STATUS"
+    log "root bypass: rc=$_rc hooks_active=1 pid=$_p"
   else
     LAST_PID=""
-    _tail=$(tail -n 1 "$OUT" 2>/dev/null | tr '\r\n' '  ' | cut -c1-100)
-    echo "error rc=$_rc · $_tail" > "$STATUS"
-    log "inject failed rc=$_rc: $_tail"
+    _tail=$(tail -n 2 "$OUT" 2>/dev/null | tr '\r\n' '  ' | cut -c1-130)
+    echo "error rc=$_rc hooks=0 · $_tail" > "$STATUS"
+    log "root bypass: rc=$_rc hooks_active=0 · $_tail"
   fi
   if [ -s "$OUT" ]; then
     sed 's/^/  injector: /' "$OUT" >> "$LOG" 2>/dev/null
-    if grep -q 'all hooks active' "$OUT" 2>/dev/null; then
-      log "rootbypass hooks confirmed active"
-    fi
   fi
   return 0
 }

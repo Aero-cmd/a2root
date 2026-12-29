@@ -27,9 +27,9 @@ It contains no exploit code.
 6. Go back and tap **ROOT**. Wait for "All set".
 7. Leave **Root on Boot** off so the root stays temporary.
 
-## A2ROOT app (Quest 2 build 300)
+## A2ROOT app v1.0.1 (Quest 2 build 300)
 
-The prebuilt APK is stored in the repo at `downloads/A2ROOT.apk` (80402939 bytes, SHA-256 `13c0bd96615b33ce3f348288630fc12bba3459eb95f9125903cb48de147abcc9`). It is built
+The prebuilt APK is stored in the repo at `downloads/A2ROOT.apk` (80407109 bytes, SHA-256 `d9beb65f5e0fc2f8eea2c190a965d192204bc8a1df878e4d4775d8974a43872c`). It is built
 from the RioRoot flow and has a custom Aurora UI with four tabs:
 
 - **ROOT** - wireless ADB pairing, headset facts, live status, and the temporary
@@ -63,7 +63,7 @@ Check the file before install:
 sha256sum ~/Downloads/A2ROOT.apk
 ```
 
-Check the values: `A2ROOT.apk` is 80402939 bytes, SHA-256 `13c0bd96615b33ce3f348288630fc12bba3459eb95f9125903cb48de147abcc9`.
+Check the values: `A2ROOT.apk` is 80407109 bytes, SHA-256 `d9beb65f5e0fc2f8eea2c190a965d192204bc8a1df878e4d4775d8974a43872c`.
 
 ### Install on the headset
 
@@ -94,6 +94,17 @@ Tap **ACQUIRE TEMPORARY ROOT**. After root is live, open **GAMES** and tap
   sessions start correctly.
 - If root is not active, **LAUNCH** starts the game without the shield instead
   of failing.
+- **Game Shield proof check**: the shield counts as active only when
+  `rootbypass.js` prints `[bypass] all hooks active`. Old watchers that only
+  checked the injector exit code re-arm automatically (shield engine version
+  `a2shield-2`, Kestral v1.0.13 behavior).
+- **Charging rainbow**: open **TWEAKS** and turn on **Rainbow side light**.
+  It cycles the Quest 2 red, green and blue side LEDs while the headset
+  charges. It restores the stock LED state when you unplug. It needs root,
+  and the first use needs ADB to copy the small light script.
+- **Root status grace**: if one `su` probe times out, the app keeps the last
+  root state for up to 25 seconds and retries. It no longer shows
+  "Acquire temporary root" during a short KernelSU stall.
 
 ### Build
 
@@ -111,6 +122,8 @@ the bundled d8 can dex them, signs `dist/A2ROOT.apk`, and copies the result to
 - The APK is built and signature-verified, but it has **not been run on a
   headset** yet. Treat the UI, root flow, and shield as untested on device.
 - Root is temporary and resets on reboot.
+- The charging rainbow uses `/sys/class/leds/red`, `green`, and `blue`. It is
+  written for Quest 2. Other headsets may not have those LED paths.
 - Game Shield hides root from Meta App Safety. It does not patch GILLA's own
   in-game integrity checks. Use of root hiding or mods can break game rules.
 - `rootbypass.js` and `frida_injector` come from the Kestral Gilla pack.

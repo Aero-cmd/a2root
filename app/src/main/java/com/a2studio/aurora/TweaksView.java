@@ -23,6 +23,8 @@ public final class TweaksView extends ScrollView {
         void onRawCommand(String command);
 
         void onQuickAction(String id);
+
+        void onRainbowToggled(boolean on);
     }
 
     private final Context c;
@@ -37,6 +39,8 @@ public final class TweaksView extends ScrollView {
     private TextView rawButton;
     private TextView rawStatus;
     private TextView applyAllButton;
+    private ToggleView lightToggle;
+    private TextView lightStatus;
 
     public TweaksView(Context context, Host host) {
         super(context);
@@ -115,6 +119,28 @@ public final class TweaksView extends ScrollView {
             tweakCard.addView(row);
         }
         Ui.add(left, tweakCard, -1, -2);
+
+        // ------------------------------------------------ charging light
+        LinearLayout lightCard = Ui.card(c);
+        LinearLayout lightHead = Ui.row(c);
+        lightHead.addView(Ui.eyebrow(c, "CHARGING LIGHT", Ui.VIOLET));
+        lightHead.addView(new android.view.View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        lightToggle = new ToggleView(c);
+        lightToggle.setChecked(false);
+        lightToggle.setOnCheckedChangeListener(checked -> host.onRainbowToggled(checked));
+        lightHead.addView(lightToggle, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 32)));
+        Ui.add(lightCard, lightHead, -1, -2);
+        TextView lightTitle = Ui.tv(c, "Rainbow side light", 14.5f, Ui.TEXT, true);
+        Ui.add(lightCard, lightTitle, -1, -2, 0f, 0, 8, 0, 0);
+        TextView lightDesc = Ui.tv(c,
+                "Cycles the Quest 2 red, green and blue side LEDs while the headset charges. "
+                        + "Needs root. Restores the stock light when you unplug.",
+                12.3f, Ui.TEXT_2, false);
+        Ui.add(lightCard, lightDesc, -1, -2, 0f, 0, 4, 0, 0);
+        lightStatus = Ui.tv(c, "OFF", 11.5f, Ui.MUTED, true);
+        lightStatus.setLetterSpacing(0.06f);
+        Ui.add(lightCard, lightStatus, -1, -2, 0f, 0, 6, 0, 0);
+        Ui.add(left, lightCard, -1, -2, 0f, 0, 12, 0, 0);
 
         // ------------------------------------------------ power tools
         LinearLayout tools = Ui.card(c);
@@ -250,6 +276,28 @@ public final class TweaksView extends ScrollView {
         if (rawStatus != null) {
             rawStatus.setText(msg == null ? "" : msg);
             rawStatus.setTextColor(good ? Ui.GREEN : Ui.AMBER);
+        }
+    }
+
+    public void setRainbowOn(boolean on) {
+        if (lightToggle != null && lightToggle.isChecked() != on) lightToggle.setChecked(on);
+    }
+
+    public void setLightBusy(boolean busy, String msg) {
+        if (lightToggle != null) {
+            lightToggle.setEnabled(!busy);
+            lightToggle.setAlpha(busy ? 0.5f : 1f);
+        }
+        if (lightStatus != null && msg != null && !msg.isEmpty()) {
+            lightStatus.setText(msg.toUpperCase());
+            lightStatus.setTextColor(Ui.CYAN);
+        }
+    }
+
+    public void setLightStatus(String msg, boolean good) {
+        if (lightStatus != null) {
+            lightStatus.setText(msg == null ? "OFF" : msg);
+            lightStatus.setTextColor(good ? Ui.GREEN : Ui.AMBER);
         }
     }
 }

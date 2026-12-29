@@ -24,8 +24,12 @@ public final class RootExec {
     }
 
     private static final String[] SU_PATHS = {"/system/bin/su", "/system/xbin/su", "/data/local/tmp/su"};
+    private static final long ROUTE_TTL_MS = 10000L;
+    private static final long ROOT_GRACE_MS = 25000L;
     private static volatile String route = null;
     private static volatile long routeAt = 0L;
+    private static volatile long lastGoodAt = 0L;
+    private static volatile int failCount = 0;
     private static volatile String lastEnforce = "";
 
     private RootExec() {
@@ -41,6 +45,8 @@ public final class RootExec {
     public static void invalidate() {
         route = null;
         routeAt = 0L;
+        lastGoodAt = 0L;
+        failCount = 0;
         lastEnforce = "";
     }
 
@@ -128,36 +134,71 @@ public final class RootExec {
         return runAdbRaw(adb, cmd, timeoutSec);
     }
 
+    private static boolean looksLikeUid0(String out) {
+        if (out == null) return false;
+        return out.contains("uid=0") || out.contains("uid=0(");
+    }
+
     /**
      * Probe for a working root route. Direct su is preferred; the ADB bridge is
      * the fallback used before A2ROOT itself has been granted superuser.
+     *
+     * A short grace window keeps the last working route when a single su probe
+     * times out or returns an empty bus error. This stops the UI from showing
+     * "Acquire root" while KernelSU is still alive.
      */
     public static synchronized boolean probe(Context ctx, boolean force) {
         long now = System.currentTimeMillis();
-        if (!force && route != null && now - routeAt < 10000L) {
+        if (!force && route != null && now - routeAt < ROUTE_TTL_MS) {
             return true;
         }
-        int timeout = 4;
-        Result direct = runDirect("id; getenforce", timeout);
-        String dout = direct.out;
-        if (dout.contains("uid=0")) {
+        String prevRoute = route;
+        Result direct = runDirect("id; getenforce", 4);
+        boolean transientFail = direct.code == -1 || direct.out.trim().isEmpty();
+        if (force && !looksLikeUid0(direct.out) && transientFail) {
+            try {
+                Thread.sleep(300L);
+            } catch (InterruptedException ignored) {
+            }
+            direct = runDirect("id; getenforce", 5);
+        }
+        if (looksLikeUid0(direct.out)) {
             route = "su";
-            routeAt = now;
-            lastEnforce = parseEnforce(dout);
+            routeAt = System.currentTimeMillis();
+            lastGoodAt = routeAt;
+            failCount = 0;
+            lastEnforce = parseEnforce(direct.out);
             return true;
         }
         AdbBridge adb = AdbBridge.get(ctx);
         if (adb != null && adb.connected()) {
             Result viaAdb = runAdbRaw(adb, "id; getenforce", 8);
-            if (viaAdb.out.contains("uid=0")) {
+            if (looksLikeUid0(viaAdb.out)) {
                 route = "adb";
-                routeAt = now;
+                routeAt = System.currentTimeMillis();
+                lastGoodAt = routeAt;
+                failCount = 0;
                 lastEnforce = parseEnforce(viaAdb.out);
                 return true;
             }
         }
+        // Keep the previous working route briefly during a transient failure.
+        boolean suStillExists = directSuBinary() != null;
+        boolean keepPrev = prevRoute != null && lastGoodAt > 0
+                && now - lastGoodAt < ROOT_GRACE_MS
+                && ("adb".equals(prevRoute) || suStillExists);
+        if (keepPrev) {
+            failCount++;
+            routeAt = System.currentTimeMillis();
+            if (failCount == 1) {
+                LogBus.warn("root", "su probe missed; keeping last root state for up to 25 s");
+            }
+            return true;
+        }
         route = null;
-        routeAt = now;
+        routeAt = System.currentTimeMillis();
+        lastGoodAt = 0L;
+        failCount = 0;
         lastEnforce = "";
         return false;
     }
@@ -177,7 +218,7 @@ public final class RootExec {
     /** Run a command as root. Uses the cached route; falls back to ADB when possible. */
     public static Result run(Context ctx, String cmd, int timeoutSec) {
         String r = route;
-        if (r == null || System.currentTimeMillis() - routeAt > 10000L) {
+        if (r == null || System.currentTimeMillis() - routeAt > ROUTE_TTL_MS) {
             probe(ctx, false);
             r = route;
         }
@@ -187,13 +228,17 @@ public final class RootExec {
             boolean timedOut = res.code == -1 && res.out.contains("timed out");
             boolean startFailed = res.code == -1 && res.out.startsWith("Cannot run ");
             if (!routeFailed && !timedOut && !startFailed) return res;
-            invalidate();
+            // Drop only the cached route here; keep lastGoodAt so the grace
+            // window in probe() still covers this transient failure.
+            route = null;
+            routeAt = 0L;
             AdbBridge adb = AdbBridge.get(ctx);
             if (adb != null && adb.connected()) {
                 Result viaAdb = runAdbRaw(adb, cmd, timeoutSec);
                 if (viaAdb.code == 0) {
                     route = "adb";
                     routeAt = System.currentTimeMillis();
+                    if (lastGoodAt == 0L) lastGoodAt = routeAt;
                 }
                 return viaAdb;
             }

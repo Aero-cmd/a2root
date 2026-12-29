@@ -50,6 +50,9 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
     private volatile boolean shieldStatusInFlight = false;
     private volatile boolean appsLoading = false;
     private volatile boolean appsLoaded = false;
+    private volatile boolean lightBusy = false;
+    private volatile boolean lightStatusInFlight = false;
+    private volatile boolean lightAutoTried = false;
     private boolean autoShield = true;
 
     @Override
@@ -67,6 +70,8 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         rootView.setConnectPort(prefs.getString("adb_port", "5555"));
         rootView.setRootState(false, null, "", false, "");
         gamesView.setAutoShield(autoShield);
+        tweaksView.setRainbowOn(prefs.getBoolean("rainbow_light", false));
+        tweaksView.setLightStatus("OFF", false);
         LogBus.accent("app", "A2ROOT ready. Temporary root resets on reboot.");
 
         statusLoop = new Runnable() {
@@ -204,6 +209,8 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             gamesView.onShown();
             loadApps(false);
             refreshShieldStatusNow();
+        } else if (tab == 2) {
+            refreshLightStatusNow();
         } else if (tab == 3) {
             consoleView.scrollToBottom();
         }
@@ -222,6 +229,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
     protected void onResume() {
         super.onResume();
         resumed = true;
+        lightAutoTried = false;
         ui.removeCallbacks(statusLoop);
         ui.post(statusLoop);
         refreshStatusNow();
@@ -294,6 +302,11 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             endpoint = "127.0.0.1:" + prefs.getString("adb_port", "5555");
         }
         statusInFlight = false;
+        if (active && !busy && !launchBusy && !shieldBusyAction
+                && prefs.getBoolean("rainbow_light", false) && !lightBusy && !lightAutoTried) {
+            lightAutoTried = true;
+            armRainbowLight();
+        }
         final boolean fa = active;
         final String fr = route;
         final String fe = enforce;
@@ -310,6 +323,8 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             if (activeTab == 1) {
                 loadApps(false);
                 if (!shieldBusyAction && !launchBusy) refreshShieldStatusNow();
+            } else if (activeTab == 2) {
+                refreshLightStatusNow();
             }
         });
     }
@@ -365,6 +380,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             return;
         }
         busy = true;
+        lightAutoTried = false;
         rootView.setBusy(true);
         rootView.setProgress("CHECKING ROOT", 3, "starting");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -863,6 +879,101 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
                 refreshStatusNow();
             });
         });
+    }
+
+    @Override
+    public void onRainbowToggled(boolean on) {
+        if (lightBusy) {
+            tweaksView.setRainbowOn(!on);
+            return;
+        }
+        prefs.edit().putBoolean("rainbow_light", on).apply();
+        if (on) {
+            lightAutoTried = true;
+            armRainbowLight();
+            return;
+        }
+        lightBusy = true;
+        tweaksView.setLightBusy(true, "stopping…");
+        io.execute(() -> {
+            ChargingLight.stop(this);
+            ui(() -> {
+                lightBusy = false;
+                tweaksView.setLightBusy(false, "");
+                tweaksView.setLightStatus("OFF", false);
+            });
+        });
+    }
+
+    private void armRainbowLight() {
+        if (lightBusy || !prefs.getBoolean("rainbow_light", false)) return;
+        lightBusy = true;
+        ui(() -> tweaksView.setLightBusy(true, "arming rainbow…"));
+        io.execute(() -> {
+            String err = null;
+            ChargingLight.Status st = null;
+            try {
+                st = ChargingLight.arm(this, msg -> ui(() -> tweaksView.setLightBusy(true, msg)));
+            } catch (Throwable t) {
+                err = t.getMessage() == null ? String.valueOf(t) : t.getMessage();
+                LogBus.err("light", err);
+            }
+            final String ferr = err;
+            final ChargingLight.Status fst = st;
+            ui(() -> {
+                lightBusy = false;
+                tweaksView.setLightBusy(false, "");
+                if (ferr != null) {
+                    prefs.edit().putBoolean("rainbow_light", false).apply();
+                    tweaksView.setRainbowOn(false);
+                    tweaksView.setLightStatus("FAILED · " + Ui.trim(ferr, 110), false);
+                } else {
+                    tweaksView.setRainbowOn(true);
+                    tweaksView.setLightStatus(lightStatusText(fst), true);
+                    toast("Rainbow light armed. Plug in the charger.");
+                }
+                refreshStatusNow();
+            });
+        });
+    }
+
+    private void refreshLightStatusNow() {
+        if (lightStatusInFlight || lightBusy) return;
+        if (!prefs.getBoolean("rainbow_light", false)) {
+            ui(() -> {
+                if (activeTab == 2) tweaksView.setRainbowOn(false);
+            });
+            return;
+        }
+        lightStatusInFlight = true;
+        io.execute(() -> {
+            ChargingLight.Status st;
+            try {
+                st = ChargingLight.status(this);
+            } catch (Throwable t) {
+                st = new ChargingLight.Status("off", "");
+            }
+            lightStatusInFlight = false;
+            final ChargingLight.Status fst = st;
+            ui(() -> {
+                if (activeTab != 2) return;
+                if ("noroot".equals(fst.state)) {
+                    tweaksView.setLightStatus("ROOT REQUIRED · acquire temporary root", false);
+                } else {
+                    tweaksView.setRainbowOn(fst.active());
+                    tweaksView.setLightStatus(lightStatusText(fst), fst.active());
+                }
+            });
+        });
+    }
+
+    private String lightStatusText(ChargingLight.Status st) {
+        if (st == null) return "OFF";
+        if ("active".equals(st.state)) return "RAINBOW ON · CHARGING";
+        if ("waiting".equals(st.state)) return "ARMED · WAITING FOR CHARGER";
+        if ("error".equals(st.state)) return "FAILED · " + Ui.trim(st.raw, 100);
+        if ("noroot".equals(st.state)) return "ROOT REQUIRED";
+        return "OFF";
     }
 
     /** Try Enforcing only when the Mochi su client is still available as a safety net. */
