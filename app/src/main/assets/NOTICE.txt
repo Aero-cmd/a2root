@@ -1,0 +1,36 @@
+A2ROOT Studio (Aurora Engine) - third-party notices
+====================================================
+
+Root engine assets
+------------------
+The temporary-root engine binaries and scripts in assets/engine were taken from
+the RioRoot APK (https://github.com/Aero-cmd/a2root/releases, tag "root") so that
+Quest 2 build 52371960030000150 can be rooted without rebuilding the exploit.
+They include:
+  - mochi_q2, su (Quest 2 temporary root exploit and root shell client)
+  - tiramisu-root, kernelsu-q2.ko, susfs_guard_lkm.ko, ksud.real, ksud, ksu_grant
+  - 4oot, 4oot-root, kernelsu-quest.ko, ksud, ksu_grant (MIT, see engine/4oot/LICENSE)
+  - SukiSU_Nova.apk, SukiSU_Nova_v300.apk (SukiSU manager, GPL-3.0)
+Credit belongs to the RioRoot, Tiramisu, SukiSU and KernelSU authors.
+
+Game Shield
+-----------
+assets/stealth/rootbypass.js is adapted from the Kestral Gilla pack
+(https://github.com/ItsThatDevMain/Kestral) root bypass. It bundles
+frida-java-bridge and other libraries under their own licenses (see the license
+block at the end of that file).
+assets/stealth/frida_injector is the Frida injector binary from that pack
+(Frida license: assets/licenses/FRIDA-COPYING.txt).
+A2ROOT does not include the Kestral Gilla mod menu, cheat payload, or any game
+modification.
+
+Android libraries
+-----------------
+  - libadb-android 3.1.1 (Apache-2.0 OR GPL-3.0-or-later; see LICENSE files)
+  - spake2-java (Apache-2.0)
+  - Bouncy Castle bcprov-jdk15to18 1.81 (Bouncy Castle License, MIT-style)
+  - Conscrypt 2.5.3 (Apache-2.0)
+  - AndroidX Annotation 1.9.1 (Apache-2.0)
+
+The ADB identity in assets/adb_identity.p12 is the key bundle from the RioRoot
+APK. It lets A2ROOT reuse an existing wireless-debugging pairing on the headset.
