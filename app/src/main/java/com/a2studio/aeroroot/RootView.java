@@ -1,7 +1,6 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -35,7 +34,7 @@ public final class RootView extends ScrollView {
     private final Context c;
     private final Host host;
 
-    private PulseView pulse;
+    private StatusOrb orb;
     private LineProgress progress;
     private TextView statusEyebrow;
     private TextView statusTitle;
@@ -62,6 +61,11 @@ public final class RootView extends ScrollView {
     private TextView btnConnect;
     private TextView btnDisconnect;
 
+    private View heroCard;
+    private View healthRow;
+    private View connCard;
+    private View deviceCard;
+
     private boolean busy;
     private boolean rootActive;
     private boolean adbConnected;
@@ -77,13 +81,19 @@ public final class RootView extends ScrollView {
         build();
     }
 
+    public void playIntro() {
+        Ui.reveal(heroCard, 0);
+        Ui.reveal(healthRow, 60);
+        Ui.reveal(connCard, 40);
+        Ui.reveal(deviceCard, 100);
+    }
+
     private LinearLayout healthTile(String label, TextView[] valueOut, int accent) {
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setPadding(Ui.dp(c, 15), Ui.dp(c, 12), Ui.dp(c, 15), Ui.dp(c, 12));
+        tile.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
         tile.setBackground(Ui.insetBg(c));
-        TextView lab = Ui.eyebrow(c, label, accent);
-        Ui.add(tile, lab, -1, -2);
+        Ui.add(tile, Ui.eyebrow(c, label, accent), -1, -2);
         TextView val = Ui.tv(c, "—", 14.5f, Ui.TEXT, true);
         Ui.add(tile, val, -1, -2, 0f, 0, 7, 0, 0);
         valueOut[0] = val;
@@ -94,7 +104,7 @@ public final class RootView extends ScrollView {
         LinearLayout row = Ui.row(c);
         row.setPadding(0, Ui.dp(c, 5), 0, Ui.dp(c, 5));
         TextView lab = Ui.tv(c, label, 12f, Ui.MUTED, false);
-        row.addView(lab, new LinearLayout.LayoutParams(Ui.dp(c, 86), LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(lab, new LinearLayout.LayoutParams(Ui.dp(c, 78), LinearLayout.LayoutParams.WRAP_CONTENT));
         TextView val = Ui.tv(c, "—", 13f, Ui.TEXT, false);
         if (mono) val.setTypeface(Ui.mono());
         row.addView(val, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -102,65 +112,55 @@ public final class RootView extends ScrollView {
         out[0] = val;
     }
 
-    private void addBullet(LinearLayout parent, String text, int accent) {
-        LinearLayout row = Ui.row(c);
-        row.setGravity(Gravity.TOP);
-        TextView dot = Ui.tv(c, "●", 9f, accent, true);
-        row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(c, 17), LinearLayout.LayoutParams.WRAP_CONTENT));
-        TextView body = Ui.tv(c, text, 12.8f, Ui.TEXT_2, false);
-        row.addView(body, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        Ui.add(parent, row, -1, -2, 0f, 0, 0, 0, 8);
-    }
-
     private void build() {
         LinearLayout content = new LinearLayout(c);
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setBaselineAligned(false);
-        content.setPadding(Ui.dp(c, 28), Ui.dp(c, 8), Ui.dp(c, 28), Ui.dp(c, 28));
+        content.setPadding(Ui.dp(c, 26), Ui.dp(c, 10), Ui.dp(c, 26), Ui.dp(c, 26));
 
         LinearLayout left = new LinearLayout(c);
         left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout right = new LinearLayout(c);
         right.setOrientation(LinearLayout.VERTICAL);
-        Ui.add(content, left, 0, -2, 1.05f, 0, 0, 11, 0);
-        Ui.add(content, right, 0, -2, 0.95f, 10, 0, 0, 0);
+        Ui.add(content, left, 0, -2, 1.06f, 0, 0, 11, 0);
+        Ui.add(content, right, 0, -2, 0.94f, 11, 0, 0, 0);
 
         // ------------------------------------------------ hero card
         LinearLayout hero = Ui.card(c);
+        heroCard = hero;
         LinearLayout top = Ui.row(c);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        pulse = new PulseView(c);
-        top.addView(pulse, new LinearLayout.LayoutParams(Ui.dp(c, 116), Ui.dp(c, 116)));
+        orb = new StatusOrb(c);
+        top.addView(orb, new LinearLayout.LayoutParams(Ui.dp(c, 92), Ui.dp(c, 92)));
         LinearLayout heroText = new LinearLayout(c);
         heroText.setOrientation(LinearLayout.VERTICAL);
-        heroText.setPadding(Ui.dp(c, 14), 0, 0, 0);
+        heroText.setPadding(Ui.dp(c, 12), 0, 0, 0);
         statusEyebrow = Ui.eyebrow(c, "ROOT ENGINE · OFFLINE", Ui.MUTED);
         heroText.addView(statusEyebrow, new LinearLayout.LayoutParams(-1, -2));
-        statusTitle = Ui.tv(c, "Connect your headset", 25f, Ui.TEXT, true);
-        statusTitle.setLetterSpacing(-0.015f);
+        statusTitle = Ui.title(c, "Connect your headset", 20f, Ui.TEXT);
         Ui.add(heroText, statusTitle, -1, -2, 0f, 0, 6, 0, 0);
-        statusBody = Ui.tv(c, "Pair wireless debugging once, then connect. No PC needed.", 13.5f, Ui.TEXT_2, false);
+        statusBody = Ui.tv(c, "Pair wireless debugging once.", 13f, Ui.TEXT_2, false);
         Ui.add(heroText, statusBody, -1, -2, 0f, 0, 7, 0, 0);
         top.addView(heroText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Ui.add(hero, top, -1, -2);
 
         progress = new LineProgress(c);
-        Ui.add(hero, progress, -1, 26, 0f, 0, 14, 0, 0);
-        progressText = Ui.tv(c, "Idle", 12f, Ui.MUTED, false);
+        Ui.add(hero, progress, -1, 28, 0f, 0, 16, 0, 0);
+        progressText = Ui.tv(c, "Idle", 12.5f, Ui.MUTED, false);
         Ui.add(hero, progressText, -1, -2, 0f, 0, 4, 0, 0);
 
         LinearLayout actions = Ui.row(c);
         btnAcquire = Ui.button(c, "ACQUIRE TEMPORARY ROOT", true);
         btnAcquire.setOnClickListener(v -> host.onAcquireClicked());
-        actions.addView(btnAcquire, new LinearLayout.LayoutParams(0, Ui.dp(c, 56), 1f));
+        actions.addView(btnAcquire, new LinearLayout.LayoutParams(0, Ui.dp(c, 54), 1f));
         btnCancel = Ui.button(c, "CANCEL", false);
         btnCancel.setOnClickListener(v -> host.onCancelClicked());
         LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(c, 56));
+                LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(c, 54));
         cancelLp.setMargins(Ui.dp(c, 10), 0, 0, 0);
         actions.addView(btnCancel, cancelLp);
         btnCancel.setVisibility(GONE);
-        Ui.add(hero, actions, -1, 56, 0f, 0, 14, 0, 0);
+        Ui.add(hero, actions, -1, 54, 0f, 0, 16, 0, 0);
 
         LinearLayout quick = Ui.row(c);
         btnCheck = Ui.smallButton(c, "CHECK ROOT", Ui.CYAN);
@@ -168,18 +168,18 @@ public final class RootView extends ScrollView {
         btnManager = Ui.smallButton(c, "OPEN SUKISU", Ui.VIOLET);
         btnManager.setOnClickListener(v -> host.onOpenManagerClicked());
         quick.addView(btnCheck);
-        LinearLayout.LayoutParams mgrLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams mgrLp = new LinearLayout.LayoutParams(-2, -2);
         mgrLp.setMargins(Ui.dp(c, 8), 0, 0, 0);
         quick.addView(btnManager, mgrLp);
         Ui.add(hero, quick, -1, -2, 0f, 0, 12, 0, 0);
 
-        resultText = Ui.tv(c, "Root is temporary and resets on reboot.", 12.5f, Ui.TEXT_2, false);
+        resultText = Ui.tv(c, "Temporary root · resets on reboot.", 12.5f, Ui.TEXT_2, false);
         Ui.add(hero, resultText, -1, -2, 0f, 0, 10, 0, 0);
         Ui.add(left, hero, -1, -2);
 
         // ------------------------------------------------ health tiles
         LinearLayout health = Ui.row(c);
+        healthRow = health;
         TextView[] outS = new TextView[1];
         TextView[] outK = new TextView[1];
         TextView[] outA = new TextView[1];
@@ -191,55 +191,35 @@ public final class RootView extends ScrollView {
         healthAdb = outA[0];
         health.addView(tileS, new LinearLayout.LayoutParams(0, -2, 1f));
         LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        kLp.setMargins(Ui.dp(c, 9), 0, 0, 0);
+        kLp.setMargins(Ui.dp(c, 10), 0, 0, 0);
         health.addView(tileK, kLp);
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        aLp.setMargins(Ui.dp(c, 9), 0, 0, 0);
+        aLp.setMargins(Ui.dp(c, 10), 0, 0, 0);
         health.addView(tileA, aLp);
         Ui.add(left, health, -1, -2, 0f, 0, 12, 0, 0);
 
-        // ------------------------------------------------ device card
-        LinearLayout device = Ui.card(c);
-        Ui.add(device, Ui.eyebrow(c, "HEADSET", Ui.CYAN), -1, -2);
-        TextView[] vModel = new TextView[1];
-        TextView[] vCode = new TextView[1];
-        TextView[] vBuild = new TextView[1];
-        TextView[] vKernel = new TextView[1];
-        Ui.add(device, Ui.spacer(c, 4), -1, 4);
-        addInfoRow(device, "Model", vModel, false);
-        addInfoRow(device, "Codename", vCode, false);
-        addInfoRow(device, "Build", vBuild, true);
-        addInfoRow(device, "Kernel", vKernel, true);
-        deviceModel = vModel[0];
-        deviceCodename = vCode[0];
-        deviceBuild = vBuild[0];
-        deviceKernel = vKernel[0];
-        Ui.add(left, device, -1, -2, 0f, 0, 12, 0, 0);
-
         // ------------------------------------------------ connection card
         LinearLayout conn = Ui.card(c);
+        connCard = conn;
         Ui.add(conn, Ui.eyebrow(c, "WIRELESS ADB", Ui.CYAN), -1, -2);
         LinearLayout connRow = Ui.row(c);
         connDot = Ui.tv(c, "●", 11f, Ui.MUTED, true);
         connRow.addView(connDot, new LinearLayout.LayoutParams(Ui.dp(c, 18), -2));
-        connStatus = Ui.tv(c, "Not connected", 14f, Ui.TEXT, true);
+        connStatus = Ui.tv(c, "Not connected", 15f, Ui.TEXT, true);
         connRow.addView(connStatus, new LinearLayout.LayoutParams(0, -2, 1f));
         Ui.add(conn, connRow, -1, -2, 0f, 0, 8, 0, 0);
-        TextView connHelp = Ui.tv(c,
-                "On the headset: Settings → Developer → Wireless debugging. Pair once, then connect from the headset itself.",
-                12.5f, Ui.TEXT_2, false);
-        Ui.add(conn, connHelp, -1, -2, 0f, 0, 5, 0, 0);
+        Ui.add(conn, Ui.tv(c, "Pair once, then connect.", 12.5f, Ui.TEXT_2, false), -1, -2, 0f, 0, 4, 0, 0);
 
-        TextView btnWireless = Ui.button(c, "OPEN WIRELESS DEBUGGING SETTINGS", false);
+        TextView btnWireless = Ui.button(c, "OPEN ANDROID SETTINGS", false);
         btnWireless.setOnClickListener(v -> host.onOpenWireless());
-        Ui.add(conn, btnWireless, -1, 48, 0f, 0, 12, 0, 0);
+        Ui.add(conn, btnWireless, -1, 44, 0f, 0, 12, 0, 0);
 
         Ui.add(conn, Ui.divider(c), -1, 1, 0f, 0, 14, 0, 0);
 
-        Ui.add(conn, Ui.eyebrow(c, "1 · PAIR WITH CODE", Ui.MUTED), -1, -2, 0f, 0, 12, 0, 0);
+        Ui.add(conn, Ui.eyebrow(c, "PAIR", Ui.MUTED), -1, -2, 0f, 0, 12, 0, 0);
         LinearLayout pairRow = Ui.row(c);
         pairCodeInput = Ui.input(c, "6-digit code", InputType.TYPE_CLASS_NUMBER);
-        pairPortInput = Ui.numInput(c, "Pairing port");
+        pairPortInput = Ui.numInput(c, "Pair port");
         TextView btnPair = Ui.button(c, "PAIR", false);
         btnPair.setOnClickListener(v -> host.onPairClicked(pairCodeInput.getText().toString().trim(),
                 pairPortInput.getText().toString().trim()));
@@ -254,9 +234,9 @@ public final class RootView extends ScrollView {
         pairRow.addView(btnPair, pairBtnLp);
         Ui.add(conn, pairRow, -1, 46, 0f, 0, 8, 0, 0);
 
-        Ui.add(conn, Ui.eyebrow(c, "2 · CONNECT", Ui.MUTED), -1, -2, 0f, 0, 12, 0, 0);
+        Ui.add(conn, Ui.eyebrow(c, "CONNECT", Ui.MUTED), -1, -2, 0f, 0, 12, 0, 0);
         LinearLayout connInputRow = Ui.row(c);
-        connectPortInput = Ui.numInput(c, "Connect port (e.g. 5555)");
+        connectPortInput = Ui.numInput(c, "Port (e.g. 5555)");
         connectPortInput.setText(prefsPort());
         btnConnect = Ui.button(c, "CONNECT", false);
         btnConnect.setOnClickListener(v -> host.onConnectClicked(connectPortInput.getText().toString().trim()));
@@ -284,37 +264,29 @@ public final class RootView extends ScrollView {
         Ui.add(conn, wdStatus, -1, -2, 0f, 0, 10, 0, 0);
         Ui.add(right, conn, -1, -2);
 
-        // ------------------------------------------------ safety card
-        LinearLayout safety = Ui.card(c);
-        Ui.add(safety, Ui.eyebrow(c, "GAME-SAFE BY DESIGN", Ui.GREEN), -1, -2);
-        Ui.add(safety, Ui.spacer(c, 10), -1, 10);
-        addBullet(safety, "SELinux returns to Enforcing after setup when the KernelSU policy allows it.", Ui.GREEN);
-        addBullet(safety, "No global app_process64 mount shim is used.", Ui.CYAN);
-        addBullet(safety, "The Mochi exploit binary and its temporary su are deleted after KernelSU is live.", Ui.VIOLET);
-        addBullet(safety, "Game Shield hides root from Meta App Safety before a game starts, without changing game files.", Ui.AMBER);
-        TextView note = Ui.tv(c,
-                "Temporary root lives in RAM until reboot. SELinux may stay Permissive only if Enforcing breaks su.",
-                12f, Ui.MUTED, false);
-        Ui.add(safety, note, -1, -2, 0f, 0, 4, 0, 0);
-        Ui.add(right, safety, -1, -2, 0f, 0, 12, 0, 0);
+        // ------------------------------------------------ device card
+        LinearLayout device = Ui.card(c);
+        deviceCard = device;
+        Ui.add(device, Ui.eyebrow(c, "HEADSET", Ui.CYAN), -1, -2);
+        TextView[] vModel = new TextView[1];
+        TextView[] vCode = new TextView[1];
+        TextView[] vBuild = new TextView[1];
+        TextView[] vKernel = new TextView[1];
+        addInfoRow(device, "Model", vModel, false);
+        addInfoRow(device, "Codename", vCode, false);
+        addInfoRow(device, "Build", vBuild, true);
+        addInfoRow(device, "Kernel", vKernel, true);
+        deviceModel = vModel[0];
+        deviceCodename = vCode[0];
+        deviceBuild = vBuild[0];
+        deviceKernel = vKernel[0];
+        Ui.add(right, device, -1, -2, 0f, 0, 12, 0, 0);
 
         addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
     private String prefsPort() {
-        return c.getSharedPreferences("a2root", Context.MODE_PRIVATE).getString("adb_port", "5555");
-    }
-
-    public String pairCodeText() {
-        return pairCodeInput.getText().toString().trim();
-    }
-
-    public String pairPortText() {
-        return pairPortInput.getText().toString().trim();
-    }
-
-    public String connectPortText() {
-        return connectPortInput.getText().toString().trim();
+        return c.getSharedPreferences("aeroroot", Context.MODE_PRIVATE).getString("adb_port", "5555");
     }
 
     public void setConnectPort(String port) {
@@ -334,16 +306,16 @@ public final class RootView extends ScrollView {
         btnCheck.setEnabled(!busy);
         btnManager.setEnabled(!busy);
         if (busy) {
-            pulse.setMode(1);
+            orb.setMode(1);
             progressPct = 0;
             progress.setProgress(0, true);
             progressText.setText("0%  ·  STARTING");
             statusEyebrow.setText("ROOT ENGINE · STARTING");
             statusEyebrow.setTextColor(Ui.CYAN);
             statusTitle.setText("Working on root");
-            statusBody.setText("Keep the headset awake. Do not open another app while the engine runs.");
-            btnAcquire.setText("ENGINE RUNNING…");
-            resultText.setText("Root engine running. Live details go to Console.");
+            statusBody.setText("Keep the headset awake.");
+            btnAcquire.setText("RUNNING…");
+            resultText.setText("Live details are in Console.");
             resultText.setTextColor(Ui.TEXT_2);
         } else {
             progress.setProgress(progressPct, false);
@@ -355,24 +327,27 @@ public final class RootView extends ScrollView {
         progressPct = Math.max(0, Math.min(100, pct));
         progress.setProgress(progressPct, true);
         String d = detail == null ? "" : detail.trim();
-        progressText.setText(progressPct + "%  ·  " + stage + (d.isEmpty() ? "" : "  ·  " + Ui.trim(d, 76)));
+        progressText.setText(progressPct + "%  ·  " + stage);
         statusEyebrow.setText("ROOT ENGINE · " + stage);
         statusEyebrow.setTextColor(Ui.CYAN);
         statusTitle.setText(pretty(stage));
-        statusBody.setText(d.isEmpty() ? "Working…" : d);
-        pulse.setMode(1);
+        statusBody.setText(d.isEmpty() ? "Working…" : Ui.trim(d, 76));
+        orb.setMode(1);
     }
 
     private static String pretty(String stage) {
         if (stage == null || stage.isEmpty()) return "Working";
         String low = stage.toLowerCase();
         if (low.contains("upload")) return "Uploading engine";
-        if (low.contains("exploit")) return "Running kernel exploit";
-        if (low.contains("sukisu") || low.contains("superuser")) return "Setting up KernelSU";
-        if (low.contains("selinux")) return "Restoring SELinux";
-        if (low.contains("verify") || low.contains("root")) return "Verifying root";
-        if (low.contains("connect")) return "Connecting to headset";
+        if (low.contains("preparing") && low.contains("engine")) return "Preparing engine";
+        if (low.contains("preparing manager")) return "Installing manager";
+        if (low.contains("exploit")) return "Running exploit";
+        if (low.contains("sukisu")) return "Setting up KernelSU";
+        if (low.contains("grant")) return "Granting superuser";
+        if (low.contains("verify")) return "Verifying root";
+        if (low.contains("connect")) return "Connecting to ADB";
         if (low.contains("read")) return "Reading headset";
+        if (low.contains("check")) return "Checking root";
         if (low.contains("finaliz")) return "Finalizing";
         return "Working on root";
     }
@@ -385,31 +360,31 @@ public final class RootView extends ScrollView {
     private void updateRootVisuals() {
         if (busy) return;
         if (rootActive) {
-            pulse.setMode(2);
-            statusEyebrow.setText("ROOT ENGINE · ONLINE");
+            orb.setMode(2);
+            statusEyebrow.setText("ROOT ENGINE · ACTIVE");
             statusEyebrow.setTextColor(Ui.GREEN);
-            statusTitle.setText("Temporary root active");
-            statusBody.setText("Root stays live until the headset reboots. Game Shield is ready.");
+            statusTitle.setText("Root active");
+            statusBody.setText("Temporary · clears on reboot.");
             btnAcquire.setText("RE-VERIFY ROOT");
             progressPct = 100;
             progress.setProgress(100, false);
             progressText.setText("100%  ·  ROOT ACTIVE");
         } else if (adbConnected) {
-            pulse.setMode(0);
-            statusEyebrow.setText("ROOT ENGINE · STANDBY");
+            orb.setMode(0);
+            statusEyebrow.setText("ROOT ENGINE · READY");
             statusEyebrow.setTextColor(Ui.CYAN);
-            statusTitle.setText("Ready to acquire");
-            statusBody.setText("ADB is linked. The engine reads your firmware and picks the right exploit.");
+            statusTitle.setText("Ready to root");
+            statusBody.setText("ADB connected.");
             btnAcquire.setText("ACQUIRE TEMPORARY ROOT");
             progressPct = 0;
             progress.setProgress(0, false);
             progressText.setText("Idle · ready");
         } else {
-            pulse.setMode(0);
+            orb.setMode(0);
             statusEyebrow.setText("ROOT ENGINE · OFFLINE");
             statusEyebrow.setTextColor(Ui.MUTED);
             statusTitle.setText("Connect your headset");
-            statusBody.setText("Pair wireless debugging once, then connect. No PC needed.");
+            statusBody.setText("Pair wireless debugging once.");
             btnAcquire.setText("ACQUIRE TEMPORARY ROOT");
             progressPct = 0;
             progress.setProgress(0, false);
@@ -432,9 +407,16 @@ public final class RootView extends ScrollView {
             healthSelinux.setTextColor("Enforcing".equals(enf) ? Ui.GREEN : Ui.AMBER);
         }
         if (active) {
-            boolean direct = "su".equals(route);
-            healthKsu.setText(direct ? "Direct su" : "ADB bridge");
-            healthKsu.setTextColor(direct ? Ui.GREEN : Ui.CYAN);
+            if ("su".equals(route)) {
+                healthKsu.setText("Direct su");
+                healthKsu.setTextColor(Ui.GREEN);
+            } else if ("temp".equals(route)) {
+                healthKsu.setText("Temporary su");
+                healthKsu.setTextColor(Ui.AMBER);
+            } else {
+                healthKsu.setText("ADB bridge");
+                healthKsu.setTextColor(Ui.CYAN);
+            }
         } else {
             healthKsu.setText("Not loaded");
             healthKsu.setTextColor(Ui.MUTED);

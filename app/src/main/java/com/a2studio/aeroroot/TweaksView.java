@@ -1,9 +1,9 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Performance tweaks, safe quick actions and a raw root command runner. */
+/** Performance tweaks, charging light and a raw root command runner. */
 public final class TweaksView extends ScrollView {
     public interface Host {
         void onTweak(Tweaks.Tweak tweak);
@@ -41,6 +41,10 @@ public final class TweaksView extends ScrollView {
     private TextView applyAllButton;
     private ToggleView lightToggle;
     private TextView lightStatus;
+    private View tweakCard;
+    private View lightCard;
+    private View toolsCard;
+    private View rawCard;
 
     public TweaksView(Context context, Host host) {
         super(context);
@@ -52,11 +56,18 @@ public final class TweaksView extends ScrollView {
         build();
     }
 
+    public void playIntro() {
+        Ui.reveal(tweakCard, 0);
+        Ui.reveal(lightCard, 50);
+        Ui.reveal(toolsCard, 90);
+        Ui.reveal(rawCard, 130);
+    }
+
     private void build() {
         LinearLayout content = new LinearLayout(c);
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setBaselineAligned(false);
-        content.setPadding(Ui.dp(c, 28), Ui.dp(c, 8), Ui.dp(c, 28), Ui.dp(c, 28));
+        content.setPadding(Ui.dp(c, 26), Ui.dp(c, 10), Ui.dp(c, 26), Ui.dp(c, 26));
         LinearLayout left = new LinearLayout(c);
         left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout right = new LinearLayout(c);
@@ -65,10 +76,11 @@ public final class TweaksView extends ScrollView {
         Ui.add(content, right, 0, -2, 0.95f, 10, 0, 0, 0);
 
         // ------------------------------------------------ built-in tweaks
-        LinearLayout tweakCard = Ui.card(c);
+        LinearLayout tweaksBox = Ui.card(c);
+        tweakCard = tweaksBox;
         LinearLayout head = Ui.row(c);
         head.addView(Ui.eyebrow(c, "PERFORMANCE & COMFORT", Ui.CYAN));
-        head.addView(new android.view.View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         applyAllButton = Ui.smallButton(c, "APPLY ALL", Ui.CYAN);
         applyAllButton.setOnClickListener(v -> {
             applyAllButton.setEnabled(false);
@@ -76,17 +88,15 @@ public final class TweaksView extends ScrollView {
             host.onApplyAll();
         });
         head.addView(applyAllButton);
-        Ui.add(tweakCard, head, -1, -2);
-        TextView help = Ui.tv(c,
-                "Each tweak runs once per tap. Most last until reboot. Telemetry and OTA actions disable packages; re-enable them with pm enable <package>.",
-                12.5f, Ui.TEXT_2, false);
-        Ui.add(tweakCard, help, -1, -2, 0f, 0, 6, 0, 0);
+        Ui.add(tweaksBox, head, -1, -2);
+        Ui.add(tweaksBox, Ui.tv(c, "Tap to apply. Most last until reboot.", 12.5f, Ui.TEXT_2, false),
+                -1, -2, 0f, 0, 6, 0, 0);
 
         for (int i = 0; i < tweaks.size(); i++) {
             final Tweaks.Tweak t = tweaks.get(i);
             tweakById.put(t.id, t);
-            if (i == 0) tweakCard.addView(new android.view.View(c), new LinearLayout.LayoutParams(1, Ui.dp(c, 8)));
-            else tweakCard.addView(Ui.divider(c), new LinearLayout.LayoutParams(-1, Ui.dp(c, 1)));
+            if (i == 0) tweaksBox.addView(new View(c), new LinearLayout.LayoutParams(1, Ui.dp(c, 8)));
+            else tweaksBox.addView(Ui.divider(c), new LinearLayout.LayoutParams(-1, Ui.dp(c, 1)));
             LinearLayout row = new LinearLayout(c);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
@@ -110,57 +120,53 @@ public final class TweaksView extends ScrollView {
             actionButtons.put(t.id, action);
             top.addView(action, new LinearLayout.LayoutParams(-2, -2));
             row.addView(top);
-            TextView desc = Ui.tv(c, t.desc, 12.3f, Ui.TEXT_2, false);
-            Ui.add(row, desc, -1, -2, 0f, Ui.dp(c, 1), 4, 0, 0);
+            Ui.add(row, Ui.tv(c, t.desc, 12.5f, Ui.TEXT_2, false),
+                    -1, -2, 0f, Ui.dp(c, 1), 4, 0, 0);
             TextView status = Ui.tv(c, t.status, 11.5f, Ui.MUTED, true);
             status.setLetterSpacing(0.06f);
             statusViews.put(t.id, status);
             Ui.add(row, status, -1, -2, 0f, 0, 5, 0, 0);
-            tweakCard.addView(row);
+            tweaksBox.addView(row);
         }
-        Ui.add(left, tweakCard, -1, -2);
+        Ui.add(left, tweaksBox, -1, -2);
 
         // ------------------------------------------------ charging light
-        LinearLayout lightCard = Ui.card(c);
+        LinearLayout lightBox = Ui.card(c);
+        lightCard = lightBox;
         LinearLayout lightHead = Ui.row(c);
         lightHead.addView(Ui.eyebrow(c, "CHARGING LIGHT", Ui.VIOLET));
-        lightHead.addView(new android.view.View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+        lightHead.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         lightToggle = new ToggleView(c);
         lightToggle.setChecked(false);
         lightToggle.setOnCheckedChangeListener(checked -> host.onRainbowToggled(checked));
-        lightHead.addView(lightToggle, new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 32)));
-        Ui.add(lightCard, lightHead, -1, -2);
-        TextView lightTitle = Ui.tv(c, "Rainbow side light", 14.5f, Ui.TEXT, true);
-        Ui.add(lightCard, lightTitle, -1, -2, 0f, 0, 8, 0, 0);
-        TextView lightDesc = Ui.tv(c,
-                "Cycles the Quest 2 red, green and blue side LEDs while the headset charges. "
-                        + "Needs root. Restores the stock light when you unplug.",
-                12.3f, Ui.TEXT_2, false);
-        Ui.add(lightCard, lightDesc, -1, -2, 0f, 0, 4, 0, 0);
+        lightHead.addView(lightToggle, new LinearLayout.LayoutParams(Ui.dp(c, 58), Ui.dp(c, 32)));
+        Ui.add(lightBox, lightHead, -1, -2);
+        Ui.add(lightBox, Ui.tv(c, "Rainbow side light", 14.5f, Ui.TEXT, true),
+                -1, -2, 0f, 0, 8, 0, 0);
+        Ui.add(lightBox, Ui.tv(c, "Quest 2 side LEDs while charging.", 12.5f, Ui.TEXT_2, false),
+                -1, -2, 0f, 0, 4, 0, 0);
         lightStatus = Ui.tv(c, "OFF", 11.5f, Ui.MUTED, true);
         lightStatus.setLetterSpacing(0.06f);
-        Ui.add(lightCard, lightStatus, -1, -2, 0f, 0, 6, 0, 0);
-        Ui.add(left, lightCard, -1, -2, 0f, 0, 12, 0, 0);
+        Ui.add(lightBox, lightStatus, -1, -2, 0f, 0, 6, 0, 0);
+        Ui.add(right, lightBox, -1, -2);
 
         // ------------------------------------------------ power tools
         LinearLayout tools = Ui.card(c);
+        toolsCard = tools;
         Ui.add(tools, Ui.eyebrow(c, "POWER TOOLS", Ui.GREEN), -1, -2);
-        addQuick(tools, "selinux", "RESTORE ENFORCING", "Try setenforce 1, check that su still returns uid=0, and revert if it breaks.", Ui.GREEN, "RUN");
+        addQuick(tools, "selinux", "RESTORE ENFORCING", "Set SELinux to Enforcing. Reverts if su breaks.", Ui.GREEN, "RUN");
         tools.addView(Ui.divider(c), new LinearLayout.LayoutParams(-1, Ui.dp(c, 1)));
-        addQuick(tools, "grant", "GRANT A2ROOT AGAIN", "Ask the KernelSU driver to allow this app to call su directly.", Ui.VIOLET, "GRANT");
+        addQuick(tools, "grant", "GRANT AEROROOT AGAIN", "Allow this app to call su.", Ui.VIOLET, "GRANT");
         tools.addView(Ui.divider(c), new LinearLayout.LayoutParams(-1, Ui.dp(c, 1)));
-        addQuick(tools, "shield", "STOP GAME SHIELD", "Stop the App Safety injection watcher and remove its enable flag.", Ui.AMBER, "STOP");
-        tools.addView(Ui.divider(c), new LinearLayout.LayoutParams(-1, Ui.dp(c, 1)));
-        addQuick(tools, "cleanup", "CLEAN EXPLOIT FILES", "Kill mochi_q2 and delete its temporary su, binary and log when KernelSU is live.", Ui.CYAN, "CLEAN");
-        Ui.add(right, tools, -1, -2);
+        addQuick(tools, "cleanup", "CLEAN EXPLOIT FILES", "Remove temporary root files.", Ui.CYAN, "CLEAN");
+        Ui.add(right, tools, -1, -2, 0f, 0, 12, 0, 0);
 
         // ------------------------------------------------ raw command
-        LinearLayout rawCard = Ui.card(c);
-        Ui.add(rawCard, Ui.eyebrow(c, "ROOT COMMAND", Ui.AMBER), -1, -2);
-        TextView rawHelp = Ui.tv(c,
-                "Run a shell snippet as root. Input is not saved. Output goes to the Console tab.",
-                12.5f, Ui.TEXT_2, false);
-        Ui.add(rawCard, rawHelp, -1, -2, 0f, 0, 6, 0, 0);
+        LinearLayout raw = Ui.card(c);
+        rawCard = raw;
+        Ui.add(raw, Ui.eyebrow(c, "ROOT COMMAND", Ui.AMBER), -1, -2);
+        Ui.add(raw, Ui.tv(c, "Runs as root. Output goes to Console.", 12.5f, Ui.TEXT_2, false),
+                -1, -2, 0f, 0, 6, 0, 0);
         rawInput = new EditText(c);
         rawInput.setHint("settings get global adb_enabled");
         rawInput.setHintTextColor(Ui.MUTED);
@@ -174,7 +180,7 @@ public final class TweaksView extends ScrollView {
         rawInput.setGravity(Gravity.TOP | Gravity.START);
         rawInput.setMinLines(3);
         rawInput.setHorizontallyScrolling(false);
-        Ui.add(rawCard, rawInput, -1, -2, 0f, 0, 10, 0, 0);
+        Ui.add(raw, rawInput, -1, -2, 0f, 0, 10, 0, 0);
         LinearLayout rawRow = Ui.row(c);
         rawStatus = Ui.tv(c, "", 12f, Ui.MUTED, false);
         rawRow.addView(rawStatus, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -192,8 +198,8 @@ public final class TweaksView extends ScrollView {
         rbLp.setMargins(Ui.dp(c, 10), 0, 0, 0);
         rawButton.setPadding(Ui.dp(c, 18), 0, Ui.dp(c, 18), 0);
         rawRow.addView(rawButton, rbLp);
-        Ui.add(rawCard, rawRow, -1, -2, 0f, 0, 10, 0, 0);
-        Ui.add(right, rawCard, -1, -2, 0f, 0, 12, 0, 0);
+        Ui.add(raw, rawRow, -1, -2, 0f, 0, 10, 0, 0);
+        Ui.add(right, raw, -1, -2, 0f, 0, 12, 0, 0);
 
         addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
@@ -219,8 +225,7 @@ public final class TweaksView extends ScrollView {
         quickButtons.put(id, btn);
         top.addView(btn, new LinearLayout.LayoutParams(-2, -2));
         box.addView(top);
-        TextView d = Ui.tv(c, desc, 12.3f, Ui.TEXT_2, false);
-        Ui.add(box, d, -1, -2, 0f, 0, 4, 0, 0);
+        Ui.add(box, Ui.tv(c, desc, 12.5f, Ui.TEXT_2, false), -1, -2, 0f, 0, 4, 0, 0);
         TextView st = Ui.tv(c, "READY", 11.5f, Ui.MUTED, true);
         st.setLetterSpacing(0.06f);
         quickStatus.put(id, st);

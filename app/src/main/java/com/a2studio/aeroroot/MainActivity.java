@@ -1,4 +1,4 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.app.Activity;
 import android.content.ComponentName;
@@ -10,8 +10,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -21,7 +25,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** A2ROOT Studio main screen: wires the Aurora UI to the root engine and shield. */
+/** Main screen: wires the AEROROOT UI to the root engine, game library and tweaks. */
 public class MainActivity extends Activity implements RootView.Host, GamesView.Host, TweaksView.Host {
     private AdbBridge adb;
     private RootEngine engine;
@@ -36,6 +40,8 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
     private final TextView[] tabViews = new TextView[4];
     private FrameLayout content;
     private TextView headerPill;
+    private View tabIndicator;
+    private LinearLayout tabRow;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Runnable statusLoop;
@@ -45,34 +51,29 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
 
     private volatile boolean busy = false;
     private volatile boolean launchBusy = false;
-    private volatile boolean shieldBusyAction = false;
     private volatile boolean statusInFlight = false;
-    private volatile boolean shieldStatusInFlight = false;
     private volatile boolean appsLoading = false;
     private volatile boolean appsLoaded = false;
     private volatile boolean lightBusy = false;
     private volatile boolean lightStatusInFlight = false;
     private volatile boolean lightAutoTried = false;
-    private boolean autoShield = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         immersive();
         adb = AdbBridge.get(this);
-        prefs = getSharedPreferences("a2root", MODE_PRIVATE);
+        prefs = getSharedPreferences("aeroroot", MODE_PRIVATE);
         io = Executors.newCachedThreadPool();
-        autoShield = prefs.getBoolean("auto_shield", true);
         buildUi();
 
         rootView.setSnapshot(prefs.getString("last_device", ""), prefs.getString("last_build", ""),
                 prefs.getString("last_kernel", ""), prefs.getString("last_model", Build.MODEL));
         rootView.setConnectPort(prefs.getString("adb_port", "5555"));
         rootView.setRootState(false, null, "", false, "");
-        gamesView.setAutoShield(autoShield);
         tweaksView.setRainbowOn(prefs.getBoolean("rainbow_light", false));
         tweaksView.setLightStatus("OFF", false);
-        LogBus.accent("app", "A2ROOT ready. Temporary root resets on reboot.");
+        LogBus.accent("app", "AEROROOT ready.");
 
         statusLoop = new Runnable() {
             @Override
@@ -120,7 +121,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
 
     private void buildUi() {
         FrameLayout root = new FrameLayout(this);
-        root.addView(new AuroraBackgroundView(this),
+        root.addView(new AeroBackgroundView(this),
                 new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -128,47 +129,56 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
 
         // Header
         LinearLayout header = Ui.row(this);
-        header.setPadding(Ui.dp(this, 28), Ui.dp(this, 14), Ui.dp(this, 28), Ui.dp(this, 2));
-        TextView mark = Ui.tv(this, "A2", 16f, Ui.DARK_TEXT, true);
-        mark.setGravity(android.view.Gravity.CENTER);
+        header.setPadding(Ui.dp(this, 26), Ui.dp(this, 10), Ui.dp(this, 26), Ui.dp(this, 2));
+        TextView mark = Ui.title(this, "AR", 16f, Ui.DARK_TEXT);
+        mark.setGravity(Gravity.CENTER);
         mark.setBackground(Ui.gradient(Ui.CYAN, Ui.VIOLET, 14, this));
         header.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        TextView title = Ui.tv(this, "A2ROOT", 21f, Ui.TEXT, true);
-        title.setLetterSpacing(0.10f);
+        TextView title = Ui.title(this, "AEROROOT", 19f, Ui.TEXT);
+        title.setLetterSpacing(0.04f);
         brand.addView(title);
-        TextView sub = Ui.eyebrow(this, "QUEST ROOT STUDIO", Ui.CYAN);
-        brand.addView(sub);
+        brand.addView(Ui.eyebrow(this, "QUEST ROOT STUDIO", Ui.CYAN));
         header.addView(brand, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         headerPill = Ui.pill(this, "OFFLINE", Ui.MUTED);
         header.addView(headerPill);
-        Ui.add(page, header, -1, 64);
+        Ui.add(page, header, -1, 58);
 
-        // Tabs
-        LinearLayout tabs = Ui.row(this);
-        tabs.setPadding(Ui.dp(this, 24), Ui.dp(this, 4), Ui.dp(this, 24), Ui.dp(this, 8));
+        // Tabs with a sliding indicator
+        FrameLayout tabWrap = new FrameLayout(this);
+        tabWrap.setPadding(Ui.dp(this, 22), Ui.dp(this, 2), Ui.dp(this, 22), Ui.dp(this, 8));
+        tabIndicator = new View(this);
+        tabIndicator.setBackground(Ui.tabIndicatorBg(this));
+        FrameLayout.LayoutParams indLp = new FrameLayout.LayoutParams(0, Ui.dp(this, 38));
+        indLp.gravity = Gravity.TOP | Gravity.START;
+        indLp.topMargin = Ui.dp(this, 3);
+        tabWrap.addView(tabIndicator, indLp);
+
+        tabRow = Ui.row(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
         String[] labels = {"ROOT", "GAMES", "TWEAKS", "LOGS"};
         for (int i = 0; i < 4; i++) {
             final int idx = i;
-            TextView t = Ui.tv(this, labels[i], 13.5f, Ui.TEXT_2, true);
-            t.setLetterSpacing(0.1f);
-            t.setGravity(android.view.Gravity.CENTER);
-            t.setPadding(Ui.dp(this, 20), Ui.dp(this, 9), Ui.dp(this, 20), Ui.dp(this, 9));
+            TextView t = Ui.tv(this, labels[i], 13f, Ui.TEXT_2, true);
+            t.setLetterSpacing(0.09f);
+            t.setGravity(Gravity.CENTER);
             t.setClickable(true);
             t.setFocusable(true);
+            t.setSoundEffectsEnabled(true);
+            Ui.press(t);
             t.setOnClickListener(v -> selectTab(idx));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, Ui.dp(this, 8), 0);
-            tabs.addView(t, lp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
+            tabRow.addView(t, lp);
             tabViews[i] = t;
         }
-        tabs.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        tabs.addView(Ui.pill(this, "TEMP ROOT · NO PC", Ui.CYAN));
-        Ui.add(page, tabs, -1, 50);
+        tabWrap.addView(tabRow, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
+        tabRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                updateTabIndicator(activeTab, false));
+        Ui.add(page, tabWrap, -1, 54);
 
         content = new FrameLayout(this);
         page.addView(content, new LinearLayout.LayoutParams(
@@ -190,29 +200,61 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         setContentView(root);
     }
 
+    private void updateTabIndicator(int tab, boolean animate) {
+        if (tabRow == null || tabIndicator == null || tab < 0) return;
+        int width = tabRow.getWidth();
+        if (width <= 0) return;
+        float stride = width / 4f;
+        int gap = Ui.dp(this, 6);
+        ViewGroup.LayoutParams raw = tabIndicator.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            int w = Math.max(0, Math.round(stride) - gap);
+            if (lp.width != w) {
+                lp.width = w;
+                tabIndicator.setLayoutParams(lp);
+            }
+        }
+        float target = tab * stride + gap / 2f;
+        tabIndicator.animate().cancel();
+        if (animate) {
+            tabIndicator.animate().translationX(target).setDuration(260)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        } else {
+            tabIndicator.setTranslationX(target);
+        }
+    }
+
     private void selectTab(int tab) {
         if (tab < 0 || tab >= 4) return;
         if (tab == activeTab && screens[tab].getVisibility() == View.VISIBLE) return;
+        final int prev = activeTab;
         activeTab = tab;
         for (int i = 0; i < 4; i++) {
             screens[i].setVisibility(i == tab ? View.VISIBLE : View.GONE);
-            tabViews[i].setBackground(null);
-            tabViews[i].setTextColor(Ui.TEXT_2);
+            Ui.animateTextColor(tabViews[i], i == tab ? Ui.DARK_TEXT : Ui.TEXT_2);
         }
+        updateTabIndicator(tab, prev != -1);
         View target = screens[tab];
+        target.animate().cancel();
         target.setAlpha(0f);
-        target.setTranslationY(Ui.dp(this, 10));
-        target.animate().alpha(1f).translationY(0f).setDuration(200).start();
-        tabViews[tab].setBackground(Ui.primaryBg(this));
-        tabViews[tab].setTextColor(Ui.DARK_TEXT);
-        if (tab == 1) {
+        target.setTranslationY(Ui.dp(this, 16));
+        target.setScaleX(0.985f);
+        target.setScaleY(0.985f);
+        target.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(new DecelerateInterpolator()).start();
+        if (tab == 0) {
+            rootView.playIntro();
+        } else if (tab == 1) {
             gamesView.onShown();
             loadApps(false);
-            refreshShieldStatusNow();
+            gamesView.playIntro();
         } else if (tab == 2) {
             refreshLightStatusNow();
-        } else if (tab == 3) {
+            tweaksView.playIntro();
+        } else {
             consoleView.scrollToBottom();
+            consoleView.playIntro();
         }
     }
 
@@ -234,18 +276,27 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         ui.post(statusLoop);
         refreshStatusNow();
         if (!autoConnectTried && adb != null && !adb.connected() && !busy
-                && !launchBusy && !shieldBusyAction && prefs.getBoolean("wd_paired", false)) {
+                && !launchBusy && prefs.getBoolean("wd_paired", false)) {
             autoConnectTried = true;
             io.execute(() -> {
                 try {
-                    if (adb.connectAuto(2500)) {
+                    if (adb.connectAuto(12000)) {
                         LogBus.ok("adb", "auto-reconnected by discovery");
+                        if (adb.lastPort() > 0) {
+                            final int port = adb.lastPort();
+                            prefs.edit().putString("adb_port", String.valueOf(port))
+                                    .putString("adb_endpoint", "127.0.0.1:" + port).apply();
+                            ui(() -> rootView.setConnectPort(String.valueOf(port)));
+                        }
                         ui(() -> {
                             rootView.setConnectionMessage("Reconnected by discovery.", Ui.GREEN);
                             refreshStatusNow();
                         });
+                    } else {
+                        LogBus.warn("adb", "auto-reconnect found no debugging service");
                     }
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    LogBus.warn("adb", "auto-reconnect: " + t.getMessage());
                 }
             });
         }
@@ -283,8 +334,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         String route = null;
         String enforce = "";
         try {
-            if (busy || launchBusy || shieldBusyAction) {
-                // Do not open extra su or ADB streams while a root or shield job is running.
+            if (busy || launchBusy) {
                 route = RootExec.currentRoute();
                 enforce = RootExec.lastEnforce();
                 active = route != null;
@@ -302,7 +352,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             endpoint = "127.0.0.1:" + prefs.getString("adb_port", "5555");
         }
         statusInFlight = false;
-        if (active && !busy && !launchBusy && !shieldBusyAction
+        if (active && !busy && !launchBusy
                 && prefs.getBoolean("rainbow_light", false) && !lightBusy && !lightAutoTried) {
             lightAutoTried = true;
             armRainbowLight();
@@ -315,35 +365,24 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         ui(() -> {
             int accent = fa ? Ui.GREEN : fconn ? Ui.CYAN : Ui.MUTED;
             String pill = fa ? "ROOTED" : fconn ? "ADB READY" : "OFFLINE";
-            headerPill.setText(pill);
-            headerPill.setTextColor(accent);
-            headerPill.setBackground(Ui.chipBg(this, accent));
+            if (!pill.contentEquals(headerPill.getText())) {
+                headerPill.animate().cancel();
+                headerPill.setScaleX(0.88f);
+                headerPill.setScaleY(0.88f);
+                headerPill.setText(pill);
+                headerPill.setTextColor(accent);
+                headerPill.setBackground(Ui.chipBg(this, accent));
+                headerPill.animate().scaleX(1f).scaleY(1f).setDuration(240)
+                        .setInterpolator(new OvershootInterpolator(1.3f)).start();
+            }
             rootView.setRootState(fa, fr, fe, fconn, fep);
             gamesView.setRootAvailable(fa);
+            gamesView.setKernelSuActive(fa && "su".equals(fr));
             if (activeTab == 1) {
                 loadApps(false);
-                if (!shieldBusyAction && !launchBusy) refreshShieldStatusNow();
             } else if (activeTab == 2) {
                 refreshLightStatusNow();
             }
-        });
-    }
-
-    private void refreshShieldStatusNow() {
-        if (shieldStatusInFlight) return;
-        shieldStatusInFlight = true;
-        io.execute(() -> {
-            Shield.Status st;
-            try {
-                st = Shield.status(this);
-            } catch (Throwable t) {
-                st = new Shield.Status("off", -1, "");
-            }
-            shieldStatusInFlight = false;
-            final Shield.Status fst = st;
-            ui(() -> {
-                if (activeTab == 1) gamesView.setShieldStatus(fst);
-            });
         });
     }
 
@@ -423,32 +462,30 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
 
     @Override
     public void onOpenWireless() {
+        // Open the Android Settings app only. Do not fall back to Meta Quest settings.
+        Intent wireless = new Intent();
+        wireless.setComponent(new ComponentName("com.android.settings",
+                "com.android.settings.Settings$WirelessDebuggingActivity"));
+        if (startAndroidSettings(wireless, "wireless debugging")) return;
+        Intent dev = new Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS");
+        dev.setPackage("com.android.settings");
+        if (startAndroidSettings(dev, "developer options")) return;
+        Intent home = new Intent(Settings.ACTION_SETTINGS);
+        home.setPackage("com.android.settings");
+        if (startAndroidSettings(home, "home")) return;
+        LogBus.err("wireless", "Android Settings app is not available");
+        rootView.setConnectionMessage("Could not open Android Settings.", Ui.AMBER);
+    }
+
+    private boolean startAndroidSettings(Intent intent, String page) {
         try {
-            Intent i = new Intent();
-            i.setComponent(new ComponentName("com.android.settings",
-                    "com.android.settings.Settings$WirelessDebuggingActivity"));
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-            LogBus.i("wireless", "opened Wireless debugging settings");
-            return;
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            LogBus.i("wireless", "opened Android Settings (" + page + ")");
+            return true;
         } catch (Throwable t) {
-            LogBus.warn("wireless", "wireless activity: " + t.getMessage());
-        }
-        try {
-            Intent i = new Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS");
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-            return;
-        } catch (Throwable t) {
-            LogBus.warn("wireless", "developer settings: " + t.getMessage());
-        }
-        try {
-            Intent i = new Intent(Settings.ACTION_SETTINGS);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Throwable t) {
-            LogBus.err("wireless", "settings: " + t.getMessage());
-            rootView.setConnectionMessage("Open Settings → Developer → Wireless debugging manually.", Ui.AMBER);
+            LogBus.warn("wireless", "Android Settings " + page + ": " + t.getMessage());
+            return false;
         }
     }
 
@@ -464,7 +501,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         }
         final int port = parsePort(portText);
         if (port < 0) {
-            rootView.setConnectionMessage("Enter the pairing port shown in the dialog.", Ui.RED);
+            rootView.setConnectionMessage("Enter the pairing port.", Ui.RED);
             return;
         }
         rootView.setConnectionMessage("Pairing on 127.0.0.1:" + port + "…", Ui.CYAN);
@@ -480,22 +517,29 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
                     LogBus.ok("adb", "paired with 127.0.0.1:" + port);
                     boolean conn = false;
                     try {
-                        conn = adb.connected() || adb.connectAuto(8000);
+                        conn = adb.connected() || adb.connectAuto(12000);
                     } catch (Throwable t) {
                         LogBus.warn("adb", "auto-connect after pairing: " + t.getMessage());
                     }
                     if (conn) {
-                        prefs.edit().putString("adb_endpoint", "wireless debugging").apply();
+                        int used = adb.lastPort();
+                        if (used > 0) {
+                            prefs.edit().putString("adb_port", String.valueOf(used))
+                                    .putString("adb_endpoint", "127.0.0.1:" + used).apply();
+                            ui(() -> rootView.setConnectPort(String.valueOf(used)));
+                        } else {
+                            prefs.edit().putString("adb_endpoint", "wireless debugging").apply();
+                        }
                         LogBus.ok("adb", "connected after pairing");
-                        msg = "Paired and connected · shell ready";
+                        msg = "Paired and connected.";
                         color = Ui.GREEN;
                     } else {
-                        msg = "Paired. Enter the connect port under IP address & Port, then tap CONNECT.";
+                        msg = "Paired. Tap AUTO DISCOVER or enter the connect port.";
                         color = Ui.CYAN;
                     }
                 } else {
                     LogBus.err("adb", "pairing refused");
-                    msg = "Pairing was refused. Check the code and pairing port.";
+                    msg = "Pairing refused. Check the code and port.";
                     color = Ui.RED;
                 }
             } catch (Throwable t) {
@@ -520,7 +564,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         }
         final int port = parsePort(portText);
         if (port < 0) {
-            rootView.setConnectionMessage("Enter the connect port shown under IP address & Port.", Ui.RED);
+            rootView.setConnectionMessage("Enter the connect port.", Ui.RED);
             return;
         }
         rootView.setConnectionMessage("Connecting to 127.0.0.1:" + port + "…", Ui.CYAN);
@@ -530,17 +574,25 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             int color;
             try {
                 if (adb == null) throw new IllegalStateException("libadb is not available");
-                if (adb.connected()) adb.disconnectSafe();
                 boolean ok = adb.connectLocal(port);
+                boolean viaDiscovery = false;
+                if (!ok && !adb.connected()) {
+                    LogBus.i("adb", "port connect failed; trying discovery");
+                    ok = adb.connectAuto(9000);
+                    viaDiscovery = ok;
+                }
                 if (ok || adb.connected()) {
-                    prefs.edit().putString("adb_endpoint", "127.0.0.1:" + port)
-                            .putString("adb_port", String.valueOf(port)).putBoolean("wd_paired", true).apply();
-                    LogBus.ok("adb", "connected to 127.0.0.1:" + port);
-                    msg = "Connected · shell ready";
+                    int used = adb.lastPort() > 0 ? adb.lastPort() : port;
+                    prefs.edit().putString("adb_endpoint", "127.0.0.1:" + used)
+                            .putString("adb_port", String.valueOf(used)).putBoolean("wd_paired", true).apply();
+                    final String usedText = String.valueOf(used);
+                    ui(() -> rootView.setConnectPort(usedText));
+                    LogBus.ok("adb", "connected to 127.0.0.1:" + used);
+                    msg = viaDiscovery ? "Connected by discovery." : "Connected.";
                     color = Ui.GREEN;
                 } else {
                     LogBus.err("adb", "connect failed on port " + port);
-                    msg = "Connect failed. Check wireless debugging is on and the port is right.";
+                    msg = "Connect failed. Tap AUTO DISCOVER.";
                     color = Ui.RED;
                 }
             } catch (Throwable t) {
@@ -569,16 +621,24 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             int color;
             try {
                 if (adb == null) throw new IllegalStateException("libadb is not available");
-                boolean ok = adb.connected() || adb.connectAuto(10000);
+                boolean ok = adb.connected() || adb.connectAuto(15000);
                 if (ok) {
-                    prefs.edit().putString("adb_endpoint", "wireless debugging")
-                            .putBoolean("wd_paired", true).apply();
+                    int used = adb.lastPort();
+                    if (used > 0) {
+                        prefs.edit().putString("adb_port", String.valueOf(used))
+                                .putString("adb_endpoint", "127.0.0.1:" + used).apply();
+                        final String usedText = String.valueOf(used);
+                        ui(() -> rootView.setConnectPort(usedText));
+                    } else {
+                        prefs.edit().putString("adb_endpoint", "wireless debugging").apply();
+                    }
+                    prefs.edit().putBoolean("wd_paired", true).apply();
                     LogBus.ok("adb", "discovered and connected");
-                    msg = "Connected by discovery · shell ready";
+                    msg = "Connected by discovery.";
                     color = Ui.GREEN;
                 } else {
                     LogBus.warn("adb", "discovery found nothing");
-                    msg = "No wireless debugging service found. Use the connect port above.";
+                    msg = "No wireless debugging service found. Toggle it off and on.";
                     color = Ui.RED;
                 }
             } catch (Throwable t) {
@@ -621,9 +681,9 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             String route = RootExec.currentRoute();
             String enf = RootExec.lastEnforce();
             String msg = ok
-                    ? "Root is active via " + ("su".equals(route) ? "direct su" : "ADB bridge")
-                    + ". SELinux: " + (enf == null || enf.isEmpty() ? "unknown" : enf) + "."
-                    : "No working root route yet. Acquire temporary root.";
+                    ? "Root active · " + RootExec.routeLabel(route)
+                    + " · " + (enf == null || enf.isEmpty() ? "unknown" : enf)
+                    : "No root yet. Tap Acquire.";
             LogBus.add(ok ? LogBus.OK : LogBus.WARN, "root", msg);
             ui(() -> {
                 rootView.setResult(msg, ok);
@@ -645,7 +705,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         } catch (Throwable t) {
             LogBus.warn("manager", "launch: " + t.getMessage());
         }
-        toast("SukiSU Nova is not installed yet. Acquire root first.");
+        toast("SukiSU Nova is not installed yet.");
     }
 
     // ------------------------------------------------------------- GamesView.Host
@@ -665,7 +725,8 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
                 if (res.ok) {
                     toast("Root granted to " + app.label + ".");
                 } else {
-                    toast("Grant failed for " + app.label + ". See Console.");
+                    String detail = Ui.trim(res.output, 90);
+                    toast("Grant failed for " + app.label + (detail.isEmpty() ? "." : ": " + detail));
                 }
                 refreshStatusNow();
             });
@@ -673,114 +734,95 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
     }
 
     @Override
-    public void onLaunch(Ksu.AppEntry app) {
+    public void onRevoke(Ksu.AppEntry app, TextView button) {
+        if (app == null) return;
+        if (button != null) {
+            button.setEnabled(false);
+            button.setAlpha(0.55f);
+            button.setText("…");
+        }
+        io.execute(() -> {
+            Ksu.GrantResult res = Ksu.revoke(this, app.pkg, app.uid);
+            ui(() -> {
+                gamesView.applyRevokeResult(button, app, res.ok);
+                if (res.ok) {
+                    toast("Superuser removed from " + app.label + ".");
+                } else {
+                    toast("Could not remove superuser from " + app.label + ".");
+                }
+                refreshStatusNow();
+            });
+        });
+    }
+
+    private String launchCommand(String pkg) {
+        return "pkg='" + pkg + "'; "
+                + "u=$(am get-current-user 2>/dev/null | tr -d '\\r\\n'); [ -n \"$u\" ] || u=0; "
+                + "lid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null | tr -d '\\r\\n'); [ -n \"$lid\" ] || lid=$(date +%s); "
+                + "am broadcast --user \"$u\" -a com.oculus.vrshell.intent.action.LAUNCH -f 0x02000000 "
+                + "-n com.oculus.vrshell/com.oculus.vrshell.ShellControlBroadcastReceiver "
+                + "--es intent_pkg com.oculus.panelapp.library --es launchId \"$lid\" "
+                + "--es intent_data \"$pkg\" --es uri null --el timestamp \"$(date +%s)000\" >/dev/null 2>&1; "
+                + "sleep 2; "
+                + "if ! pidof \"$pkg\" >/dev/null 2>&1; then "
+                + "am start --user \"$u\" -a com.oculus.vrshell.intent.action.LAUNCH "
+                + "-c android.intent.category.LAUNCHER -d \"apk://$pkg\" "
+                + "-n com.oculus.vrshell/com.oculus.vrshell.MainActivity >/dev/null 2>&1; sleep 2; fi; "
+                + "if ! pidof \"$pkg\" >/dev/null 2>&1; then "
+                + "monkey -p \"$pkg\" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 1; fi; "
+                + "if pidof \"$pkg\" >/dev/null 2>&1; then echo launched; else echo launch failed; fi";
+    }
+
+    @Override
+    public void onLaunch(final Ksu.AppEntry app) {
         if (app == null) return;
         if (launchBusy) {
             toast("A launch is already in progress.");
             return;
         }
-        final boolean withShield = autoShield;
+        if (!Ksu.validPackage(app.pkg)) {
+            toast("Invalid package.");
+            return;
+        }
         launchBusy = true;
-        gamesView.setShieldBusy(true, "preparing " + app.label + "…");
-        gamesView.setLaunchNote("", false);
+        gamesView.setLaunchNote("Launching " + app.label + "…", false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LogBus.i("launch", (withShield ? "shielded launch: " : "plain launch: ") + app.pkg);
+        LogBus.i("launch", app.pkg);
         io.execute(() -> {
-            final boolean rootActive = RootExec.isRootActive(this);
-            final boolean shieldThis = withShield && rootActive;
+            boolean ok = false;
+            String err = "";
             try {
-                if (withShield && !rootActive) {
-                    ui(() -> gamesView.setLaunchNote("Root is not active. Launching without Game Shield.", true));
+                String cmd = launchCommand(app.pkg);
+                if (RootExec.isRootActive(this)) {
+                    RootExec.Result res = RootExec.run(this, cmd, 45);
+                    ok = res.code == 0 && !res.out.contains("launch failed");
+                    if (!ok) err = Ui.trim(res.out, 140);
+                } else if (adb != null && adb.connected()) {
+                    String out = adb.shell(cmd, 45000);
+                    ok = !out.contains("launch failed");
+                    if (!ok) err = Ui.trim(out, 140);
+                } else {
+                    err = "Root is not active and ADB is not connected.";
                 }
-                Shield.Progress cb = msg -> ui(() -> gamesView.setShieldBusy(true, msg));
-                Shield.launch(this, app.pkg, shieldThis, cb);
-                ui(() -> {
-                    launchBusy = false;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    gamesView.setShieldBusy(false, "");
-                    gamesView.setLaunchNote((shieldThis ? "Shielded launch sent: " : "Launch sent: ") + app.label, false);
-                    refreshShieldStatusNow();
-                });
             } catch (Throwable t) {
-                LogBus.err("launch", String.valueOf(t.getMessage()));
-                final String msg = t.getMessage() == null ? String.valueOf(t) : t.getMessage();
-                ui(() -> {
-                    launchBusy = false;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    gamesView.setShieldBusy(false, "");
-                    gamesView.setLaunchNote("Launch failed: " + Ui.trim(msg, 140), true);
-                    toast("Launch failed. See Console.");
-                    refreshShieldStatusNow();
-                });
+                err = t.getMessage() == null ? String.valueOf(t) : t.getMessage();
             }
-        });
-    }
-
-    @Override
-    public void onShieldArm() {
-        if (shieldBusyAction) {
-            toast("Game Shield is busy.");
-            return;
-        }
-        shieldBusyAction = true;
-        gamesView.setShieldBusy(true, "preparing shield engine…");
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        io.execute(() -> {
-            try {
-                Shield.Progress cb = msg -> ui(() -> gamesView.setShieldBusy(true, msg));
-                Shield.Status st = Shield.ensureArmed(this, cb);
-                ui(() -> {
-                    shieldBusyAction = false;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    gamesView.setShieldBusy(false, "");
-                    gamesView.setShieldStatus(st);
-                    refreshStatusNow();
-                });
-            } catch (Throwable t) {
-                LogBus.err("shield", String.valueOf(t.getMessage()));
-                final String msg = t.getMessage() == null ? String.valueOf(t) : t.getMessage();
-                ui(() -> {
-                    shieldBusyAction = false;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    gamesView.setShieldBusy(false, "");
-                    gamesView.setShieldStatus(new Shield.Status("error", -1, Ui.trim(msg, 130)));
-                    toast("Shield failed. See Console.");
-                    refreshStatusNow();
-                });
-            }
-        });
-    }
-
-    @Override
-    public void onShieldStop() {
-        if (shieldBusyAction) {
-            toast("Game Shield is busy.");
-            return;
-        }
-        shieldBusyAction = true;
-        gamesView.setShieldBusy(true, "disarming shield…");
-        io.execute(() -> {
-            Shield.stop(this);
+            LogBus.add(ok ? LogBus.OK : LogBus.ERR, "launch",
+                    ok ? "launch sent: " + app.label : Ui.trim(err, 180));
+            final boolean fok = ok;
+            final String ferr = err;
             ui(() -> {
-                shieldBusyAction = false;
-                gamesView.setShieldBusy(false, "");
-                gamesView.setShieldStatus(new Shield.Status("off", -1, "off"));
-                refreshShieldStatusNow();
+                launchBusy = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                gamesView.setLaunchNote(fok ? "Launch sent: " + app.label
+                        : "Launch failed: " + Ui.trim(ferr, 120), !fok);
             });
         });
     }
 
     @Override
-    public void onAutoShieldChanged(boolean on) {
-        autoShield = on;
-        prefs.edit().putBoolean("auto_shield", on).apply();
-        LogBus.i("shield", "auto-arm on launch: " + (on ? "on" : "off"));
-    }
-
-    @Override
     public void onGamesRefresh() {
         loadApps(true);
-        refreshShieldStatusNow();
     }
 
     @Override
@@ -853,15 +895,11 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             try {
                 if ("selinux".equals(id)) {
                     ok = quickRestoreEnforcing();
-                    msg = ok ? "SELinux is Enforcing; su still works." : "Could not restore Enforcing. Kept the previous mode.";
+                    msg = ok ? "SELinux is Enforcing; su still works." : "Could not restore Enforcing.";
                 } else if ("grant".equals(id)) {
                     Ksu.GrantResult gr = Ksu.grantSelf(this);
                     ok = gr.ok;
-                    msg = ok ? "A2ROOT granted su access." : "Grant failed: " + Ui.trim(gr.output, 80);
-                } else if ("shield".equals(id)) {
-                    Shield.stop(this);
-                    ok = true;
-                    msg = "Shield watcher stopped.";
+                    msg = ok ? "AEROROOT granted su access." : "Grant failed: " + Ui.trim(gr.output, 80);
                 } else if ("cleanup".equals(id)) {
                     RootExec.Result res = RootExec.run(this, "pkill -9 -x mochi_q2 2>/dev/null; pkill -9 -x 4oot 2>/dev/null; "
                             + "rm -f /data/local/tmp/mochi_q2 /data/local/tmp/su /data/local/tmp/mochi_q2.log "
@@ -930,7 +968,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
                 } else {
                     tweaksView.setRainbowOn(true);
                     tweaksView.setLightStatus(lightStatusText(fst), true);
-                    toast("Rainbow light armed. Plug in the charger.");
+                    toast("Rainbow light armed.");
                 }
                 refreshStatusNow();
             });
@@ -958,7 +996,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             ui(() -> {
                 if (activeTab != 2) return;
                 if ("noroot".equals(fst.state)) {
-                    tweaksView.setLightStatus("ROOT REQUIRED · acquire temporary root", false);
+                    tweaksView.setLightStatus("ROOT REQUIRED", false);
                 } else {
                     tweaksView.setRainbowOn(fst.active());
                     tweaksView.setLightStatus(lightStatusText(fst), fst.active());
@@ -993,7 +1031,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             hasFallback = chk.out.contains("YES");
         }
         if (!hasFallback) {
-            LogBus.warn("selinux", "no Mochi fallback su; skipped Enforcing toggle to avoid lockout");
+            LogBus.warn("selinux", "no temporary su fallback; skipped Enforcing toggle");
             return false;
         }
         RootExec.Result step = RootExec.run(this, "setenforce 1 2>/dev/null; echo 1 > /sys/fs/selinux/enforce 2>/dev/null; id; getenforce", 15);
@@ -1003,7 +1041,6 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
             LogBus.ok("selinux", "Enforcing restored; su still answers uid=0");
             return true;
         }
-        // Revert through the Mochi root shell.
         if (bridge != null && bridge.connected()) {
             try {
                 bridge.shell("/data/local/tmp/su -c 'setenforce 0 2>/dev/null; echo 0 > /sys/fs/selinux/enforce 2>/dev/null; true' 2>&1", 10000);
@@ -1012,7 +1049,7 @@ public class MainActivity extends Activity implements RootView.Host, GamesView.H
         }
         RootExec.invalidate();
         RootExec.probe(this, true);
-        LogBus.warn("selinux", "Enforcing broke su; reverted to Permissive");
+        LogBus.warn("selinux", "Enforcing broke su; kept Permissive");
         return false;
     }
 }

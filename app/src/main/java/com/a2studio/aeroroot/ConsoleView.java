@@ -1,4 +1,4 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -7,6 +7,7 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -17,13 +18,14 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Live color-coded console of every engine, ADB, shield and tweak action. */
+/** Live color-coded console of every engine, ADB and tweak action. */
 public final class ConsoleView extends LinearLayout {
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);
 
     private final Context c;
     private TextView logView;
     private ScrollView logScroll;
+    private View cardView;
     private int lines = 0;
     private final LogBus.Listener listener = entry -> post(() -> append(entry));
 
@@ -31,31 +33,33 @@ public final class ConsoleView extends LinearLayout {
         super(context);
         this.c = context;
         setOrientation(VERTICAL);
-        setPadding(Ui.dp(c, 28), Ui.dp(c, 8), Ui.dp(c, 28), Ui.dp(c, 24));
+        setPadding(Ui.dp(c, 24), Ui.dp(c, 8), Ui.dp(c, 24), Ui.dp(c, 20));
         build();
         LogBus.addListener(listener);
         List<LogBus.Entry> existing = LogBus.snapshot();
         for (LogBus.Entry e : existing) append(e);
     }
 
+    public void playIntro() {
+        Ui.reveal(cardView, 0);
+    }
+
     private void build() {
         LinearLayout card = Ui.card(c);
+        cardView = card;
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
         card.setLayoutParams(cardLp);
 
         LinearLayout head = Ui.row(c);
         head.addView(Ui.eyebrow(c, "LIVE CONSOLE", Ui.CYAN));
-        TextView count = Ui.tv(c, "session log", 11.5f, Ui.MUTED, false);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
-        clp.setMargins(Ui.dp(c, 10), 0, 0, 0);
-        head.addView(count, clp);
+        head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         TextView btnCopy = Ui.smallButton(c, "COPY", Ui.CYAN);
         btnCopy.setOnClickListener(v -> {
             try {
                 ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("A2ROOT log", logView.getText().toString()));
+                    cm.setPrimaryClip(ClipData.newPlainText("AEROROOT log", logView.getText().toString()));
                     Toast.makeText(c, "Console copied", Toast.LENGTH_SHORT).show();
                 }
             } catch (Throwable t) {
@@ -90,10 +94,6 @@ public final class ConsoleView extends LinearLayout {
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         Ui.add(card, logScroll, -1, 0, 1f, 0, 12, 0, 0);
 
-        TextView hint = Ui.tv(c,
-                "Logs are kept only for this session. Use COPY to save a report before closing A2ROOT.",
-                11.8f, Ui.MUTED, false);
-        Ui.add(card, hint, -1, -2, 0f, 0, 10, 0, 0);
         addView(card);
     }
 

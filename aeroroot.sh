@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# a2root - install the Tiramisu temp-root app on a Meta Quest headset.
+# aeroroot - install the Tiramisu temp-root app on a Meta Quest headset.
 # It downloads the official APK, checks its checksum, reads the headset
 # build, and installs the app over USB with adb. It contains no exploit code.
 set -euo pipefail
@@ -25,13 +25,13 @@ die()  { printf '%s[error]%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-a2root - install the Tiramisu temp-root app on a Meta Quest headset
+aeroroot - install the Tiramisu temp-root app on a Meta Quest headset
 
 Usage:
-  ./a2root.sh              find the headset, check its build, install the app
-  ./a2root.sh --check      only read the headset and check its build
-  ./a2root.sh --download   only download and verify the app
-  ./a2root.sh --help       show this text
+  ./aeroroot.sh              find the headset, check its build, install the app
+  ./aeroroot.sh --check      only read the headset and check its build
+  ./aeroroot.sh --download   only download and verify the app
+  ./aeroroot.sh --help       show this text
 
 The root this app gives you is temporary. A reboot removes it.
 EOF

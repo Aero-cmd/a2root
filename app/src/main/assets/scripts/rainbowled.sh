@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# A2ROOT charging rainbow. Cycles the Quest 2 side RGB LEDs while charging.
-# Runs as root from /data/local/tmp/.a2root. Restores the stock LED state when
+# AEROROOT charging rainbow. Cycles the Quest 2 side RGB LEDs while charging.
+# Runs as root from /data/local/tmp/.aeroroot. Restores the stock LED state when
 # charging stops or when the watcher is stopped.
-BASE=/data/local/tmp/.a2root
+BASE=/data/local/tmp/.aeroroot
 ON="$BASE/light.on"
 STATUS="$BASE/light.status"
 PIDFILE="$BASE/light.watch.pid"

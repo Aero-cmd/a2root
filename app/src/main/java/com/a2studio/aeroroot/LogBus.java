@@ -1,10 +1,10 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** In-memory log shared by the engine, shield, tweaks and the Console screen. */
+/** In-memory log shared by the engine, tweaks and the Console screen. */
 public final class LogBus {
     public static final int INFO = 0;
     public static final int OK = 1;

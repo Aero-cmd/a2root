@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and sign the A2ROOT APK. Uses the local toolchain and libraries in .scratch.
+# Build and sign the AEROROOT APK. Uses the local toolchain and libraries in .scratch.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -12,7 +12,7 @@ ANDROID="$ROOT/.scratch/tools/android-34/android.jar"
 LIBS="$ROOT/.scratch/libs"
 OUT="$ROOT/.scratch/build/app"
 AAR="$OUT/aar"
-KS="$ROOT/.scratch/keystore/a2root.jks"
+KS="$ROOT/.scratch/keystore/aeroroot.jks"
 ANNOTATION="$LIBS/annotation-jvm-1.9.1.jar"
 
 for tool in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$JDK/bin/javac" "$JDK/bin/keytool" "$JDK/bin/jar"; do
@@ -73,7 +73,7 @@ echo "[2/7] Compiling and linking resources + assets"
     "$OUT/res.zip"
 
 echo "[3/7] Compiling app Java sources"
-find "$APP_DIR/src/main/java" "$OUT/gen" -name '*.java' | sort > "$OUT/sources.txt"
+find "$APP_DIR/src/main/java" -name '*.java' | sort > "$OUT/sources.txt"
 CP="$ANDROID:$OUT/recomp/libadb.jar:$OUT/recomp/spake2.jar:$AAR/conscrypt/classes.jar:$ANNOTATION:$LIBS/bcprov.jar"
 "$JDK/bin/javac" -source 8 -target 8 -encoding UTF-8 -Xlint:-options -nowarn \
     -cp "$CP" -d "$OUT/classes" @"$OUT/sources.txt"
@@ -102,21 +102,21 @@ echo "[7/7] Signing"
 if [ ! -f "$KS" ]; then
     mkdir -p "$(dirname "$KS")"
     "$JDK/bin/keytool" -genkeypair -keystore "$KS" \
-        -storepass a2root123 -keypass a2root123 -alias a2root \
+        -storepass aeroroot123 -keypass aeroroot123 -alias aeroroot \
         -keyalg RSA -keysize 2048 -validity 10000 \
-        -dname "CN=A2ROOT Studio, O=A2ROOT, C=US" >/dev/null 2>&1
+        -dname "CN=AEROROOT Studio, O=AEROROOT, C=US" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign \
-    --ks "$KS" --ks-key-alias a2root \
-    --ks-pass pass:a2root123 --key-pass pass:a2root123 \
+    --ks "$KS" --ks-key-alias aeroroot \
+    --ks-pass pass:aeroroot123 --key-pass pass:aeroroot123 \
     --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
-    --out "$ROOT/dist/A2ROOT.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose --print-certs "$ROOT/dist/A2ROOT.apk"
+    --out "$ROOT/dist/AEROROOT.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify --verbose --print-certs "$ROOT/dist/AEROROOT.apk"
 
 mkdir -p "$ROOT/downloads"
-cp "$ROOT/dist/A2ROOT.apk" "$ROOT/downloads/A2ROOT.apk"
+cp "$ROOT/dist/AEROROOT.apk" "$ROOT/downloads/AEROROOT.apk"
 
-ls -lh "$ROOT/dist/A2ROOT.apk" "$ROOT/downloads/A2ROOT.apk"
-sha256sum "$ROOT/dist/A2ROOT.apk"
-echo "Built $ROOT/dist/A2ROOT.apk"
-echo "Published copy $ROOT/downloads/A2ROOT.apk"
+ls -lh "$ROOT/dist/AEROROOT.apk" "$ROOT/downloads/AEROROOT.apk"
+sha256sum "$ROOT/dist/AEROROOT.apk"
+echo "Built $ROOT/dist/AEROROOT.apk"
+echo "Published copy $ROOT/downloads/AEROROOT.apk"
