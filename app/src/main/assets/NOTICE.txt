@@ -1,28 +1,25 @@
-A2ROOT Studio (Aurora Engine) - third-party notices
-====================================================
+AEROROOT - third-party notices
+==============================
 
 Root engine assets
 ------------------
-The temporary-root engine binaries and scripts in assets/engine were taken from
-the RioRoot APK (https://github.com/Aero-cmd/a2root/releases, tag "root") so that
-Quest 2 build 52371960030000150 can be rooted without rebuilding the exploit.
+The temporary-root engine binaries and scripts in assets/engine are the original
+RioRoot files (https://github.com/Aero-cmd/aeroroot/releases, tag "root"). The
+Quest 2 scripts grant superuser to com.a2studio.aeroroot instead of RioRoot.
 They include:
   - mochi_q2, su (Quest 2 temporary root exploit and root shell client)
-  - tiramisu-root, kernelsu-q2.ko, susfs_guard_lkm.ko, ksud.real, ksud, ksu_grant
+  - tiramisu-root, kernelsu-q2.ko, susfs_guard_lkm.ko, ksud.real, ksud, ksu_grant,
+    app_process64_shim, bind_mount_app_process, q2_stage.sh, q2_fix_sukisu.sh
   - 4oot, 4oot-root, kernelsu-quest.ko, ksud, ksu_grant (MIT, see engine/4oot/LICENSE)
   - SukiSU_Nova.apk, SukiSU_Nova_v300.apk (SukiSU manager, GPL-3.0)
 Credit belongs to the RioRoot, Tiramisu, SukiSU and KernelSU authors.
 
-Game Shield
------------
-assets/stealth/rootbypass.js is adapted from the Kestral Gilla pack
-(https://github.com/ItsThatDevMain/Kestral) root bypass. It bundles
-frida-java-bridge and other libraries under their own licenses (see the license
-block at the end of that file).
-assets/stealth/frida_injector is the Frida injector binary from that pack
-(Frida license: assets/licenses/FRIDA-COPYING.txt).
-A2ROOT does not include the Kestral Gilla mod menu, cheat payload, or any game
-modification.
+Fonts
+-----
+assets/fonts/Inter.ttf is Inter (SIL Open Font License 1.1; see
+assets/fonts/OFL.txt) and is used for body text.
+assets/fonts/SFPro-ExpandedBold.ttf is a Latin subset of SF Pro (Apple Inc.)
+and is used for titles.
 
 Android libraries
 -----------------
@@ -33,4 +30,4 @@ Android libraries
   - AndroidX Annotation 1.9.1 (Apache-2.0)
 
 The ADB identity in assets/adb_identity.p12 is the key bundle from the RioRoot
-APK. It lets A2ROOT reuse an existing wireless-debugging pairing on the headset.
+APK. It lets AEROROOT reuse an existing wireless-debugging pairing on the headset.

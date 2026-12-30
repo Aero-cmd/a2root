@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.a2studio.aurora"
-    android:versionCode="2"
-    android:versionName="1.0.1">
+    package="com.a2studio.aeroroot"
+    android:versionCode="19"
+    android:versionName="2.0.0">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -11,13 +11,13 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
-        android:name=".AuroraApp"
+        android:name=".AeroRootApp"
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/A2Theme"
+        android:theme="@style/AeroRootTheme"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"

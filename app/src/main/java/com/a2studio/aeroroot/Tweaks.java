@@ -1,4 +1,4 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.content.Context;
 
@@ -44,37 +44,36 @@ public final class Tweaks {
     public static List<Tweak> builtIns() {
         List<Tweak> list = new ArrayList<>();
         list.add(new Tweak("parrot_overclock", "Parrot Overclock",
-                "Asks the runtime for the top CPU and GPU level and 120 Hz where supported. Lasts until reboot.",
+                "Max CPU, GPU and 120 Hz until reboot.",
                 "green", "BOOST",
                 "setprop debug.oculus.cpuLevel 4",
                 "setprop debug.oculus.gpuLevel 4",
                 "setprop debug.oculus.refreshRate 120",
                 "echo cpu=$(getprop debug.oculus.cpuLevel) gpu=$(getprop debug.oculus.gpuLevel) hz=$(getprop debug.oculus.refreshRate)"));
         list.add(new Tweak("performance_governor", "Performance Governor",
-                "Pins every CPU core to the performance cpufreq governor for this boot.",
+                "Pin CPU cores to performance.",
                 "yellow", "PIN",
                 "for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > $g 2>/dev/null; done; "
                         + "grep -h . /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null | sort -u"));
         list.add(new Tweak("adb_keep_awake", "Keep ADB Awake",
-                "Keeps ADB on, developer settings on, and the screen awake while charging.",
+                "Keep ADB on and the screen awake while charging.",
                 "blue", "APPLY",
                 "settings put global adb_enabled 1",
                 "settings put global development_settings_enabled 1",
                 "settings put global stay_on_while_plugged_in 7",
                 "echo adb=$(settings get global adb_enabled) stay=$(settings get global stay_on_while_plugged_in)"));
         list.add(new Tweak("trim_telemetry", "Trim Telemetry",
-                "Disables optional telemetry, metrics, diagnostics and help packages by name.",
+                "Disable telemetry and diagnostics packages.",
                 "violet", "TRIM",
                 "n=0; for p in $(pm list packages | grep -iE 'telemetry|metric|helpcenter|diagnostic' | cut -d: -f2); "
                         + "do pm disable-user --user 0 \"$p\" >/dev/null 2>&1 && n=$((n+1)); done; echo trimmed=$n"));
         list.add(new Tweak("pause_ota", "Pause OTA Updates",
-                "Disables packages whose names look like software updaters so an update cannot land mid-session. "
-                        + "Re-enable with pm enable <package>.",
+                "Disable software updater packages.",
                 "red", "PAUSE",
                 "n=0; for p in $(pm list packages | grep -iE 'ota|updater' | cut -d: -f2); "
                         + "do pm disable-user --user 0 \"$p\" >/dev/null 2>&1 && n=$((n+1)); done; echo paused=$n"));
         list.add(new Tweak("free_memory", "Free Memory",
-                "Kills background app processes and trims cached storage.",
+                "Kill background apps and trim caches.",
                 "teal", "FREE",
                 "am kill-all; pm trim-caches 999G >/dev/null 2>&1; echo freed"));
         return list;

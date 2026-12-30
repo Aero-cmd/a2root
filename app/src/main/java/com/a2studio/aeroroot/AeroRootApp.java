@@ -1,15 +1,16 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.app.Application;
 import android.content.Context;
 
-public class AuroraApp extends Application {
-    private static AuroraApp instance;
+public class AeroRootApp extends Application {
+    private static AeroRootApp instance;
 
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        Ui.init(this);
     }
 
     public static Context ctx() {

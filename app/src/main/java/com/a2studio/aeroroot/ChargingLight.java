@@ -1,4 +1,4 @@
-package com.a2studio.aurora;
+package com.a2studio.aeroroot;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -30,7 +30,7 @@ public final class ChargingLight {
         }
     }
 
-    public static final String BASE = Shield.BASE;
+    public static final String BASE = "/data/local/tmp/.aeroroot";
     public static final String SCRIPT = BASE + "/rainbowled.sh";
     public static final String STATUS = BASE + "/light.status";
     private static final String VERSION = "rainbow-1";
@@ -43,20 +43,20 @@ public final class ChargingLight {
         return chk.code == 0 && chk.out.contains("RAINBOW_OK");
     }
 
-    public static boolean stage(Context ctx, Progress cb) throws IOException {
-        SharedPreferences sp = ctx.getSharedPreferences("a2root", Context.MODE_PRIVATE);
+    public static void stage(Context ctx, Progress cb) throws IOException {
+        SharedPreferences sp = ctx.getSharedPreferences("aeroroot", Context.MODE_PRIVATE);
         boolean marked = VERSION.equals(sp.getString("light_version", ""));
-        if (marked && scriptPresent(ctx)) return true;
+        if (marked && scriptPresent(ctx)) return;
         if (scriptPresent(ctx)) {
             sp.edit().putString("light_version", VERSION).apply();
-            return true;
+            return;
         }
         AdbBridge adb = AdbBridge.get(ctx);
         boolean adbReady = adb != null && adb.connected();
         if (!adbReady && adb != null && sp.getBoolean("wd_paired", false)) {
             try {
                 if (cb != null) cb.onProgress("reconnecting ADB…");
-                adb.connectAuto(2500);
+                adb.connectAuto(8000);
                 adbReady = adb.connected();
             } catch (Throwable ignored) {
             }
@@ -65,7 +65,7 @@ public final class ChargingLight {
             throw new IOException("Connect ADB once to install the light script.");
         }
         if (cb != null) cb.onProgress("installing rainbow light script…");
-        try (InputStream in = ctx.getAssets().open("stealth/rainbowled.sh")) {
+        try (InputStream in = ctx.getAssets().open("scripts/rainbowled.sh")) {
             adb.push(in, SCRIPT, 33261, "rainbowled.sh", null);
         } catch (Throwable t) {
             throw new IOException("Could not push rainbowled.sh: " + t.getMessage());
@@ -77,7 +77,6 @@ public final class ChargingLight {
         }
         sp.edit().putString("light_version", VERSION).apply();
         LogBus.ok("light", "Charging rainbow script staged in " + SCRIPT);
-        return true;
     }
 
     public static Status arm(Context ctx, Progress cb) throws IOException {
